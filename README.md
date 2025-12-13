@@ -52,15 +52,57 @@ DTMS는 서비스별로 분산된 **DB 스키마, 연결 정보, ERD를 한 곳�
 ## 기술 스택
 
 ### Frontend
-- Vue 3
-- TypeScript
-- Vue Router
+- **Vue.js 3.4.x**
+- **TypeScript 5.x**
+- **Vue Router 4.3.x**
+- **Vite 5.x**
 - Composition API
 
-### Backend (연동 기준)
-- Spring Boot
-- REST API
+### Backend
+- **Java 17**
+- **Spring Boot 3.4.x**
+- **Spring Web (REST API)**
+- **Spring Security (JWT 인증)**
+- **Spring Data JPA**
+
+### Database
+- **MySQL 8.0**
+- ERD 기반 스키마 설계
+
+### DevOps / Infra
+- **Docker**
+- **GitHub Actions (CI/CD)**
+- 환경 변수 기반 설정 관리 (`.env.local`)
 
 ### 기타
-- ERD Canvas (Custom Component)
-- 환경 변수 기반 설정 (`.env.local`)
+- **Custom ERD Canvas Component**
+- RESTful API 기반 통신
+- 워크스페이스/프로젝트 중심 도메인 설계
+
+## 기대 효과
+
+- **DB 설계 정보의 단일화**
+  - ERD, 연결 정보, 문서를 한 곳에서 관리하여  
+    DB 관련 정보 분산 문제 해결
+
+- **설계 맥락 보존**
+  - 단순한 ERD가 아닌 설계 의도와 정책을 문서로 함께 관리
+  - 신규 인원 투입 시 러닝 커브 감소
+
+- **워크스페이스 기반 협업 효율 향상**
+  - 프로젝트 및 리소스를 워크스페이스 단위로 분리
+  - 개인·팀 환경 모두에 적합한 구조 제공
+
+- **DB 변경 및 마이그레이션 리스크 감소**
+  - ERD와 문서를 기준으로 스키마 변경 내역 추적 가능
+  - 환경 간(DB Dev/Stage/Prod) 마이그레이션 시  
+    구조 불일치 및 휴먼 에러 감소
+
+- **마이그레이션 작업 생산성 향상**
+  - 프로젝트 단위로 DB 구조를 명확히 파악 가능
+  - 마이그레이션 전·후 구조 비교를 통한 안정성 확보
+  - 신규 서비스 또는 리팩토링 시 DB 이전 비용 감소
+
+- **개발 생산성 전반 향상**
+  - DB 구조 파악 및 커뮤니케이션 비용 감소
+  - 백엔드·프론트엔드·기획 간 협업 효율 개선
