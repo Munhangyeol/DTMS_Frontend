@@ -3,6 +3,12 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 import LoginView from "../views/LoginView.vue";
 import ProjectListView from "../views/ProjectListView.vue";
 import ProjectDetailView from "../views/ProjectDetailView.vue";
+
+// 새로 만든 뷰들 import
+import WorkspaceListView from "../views/WorkspaceListView.vue";
+import DocsView from "../views/DocsView.vue";
+import SettingsView from "../views/SettingsView.vue";
+
 import { getCurrentUser } from "@/auth";
 
 const routes: RouteRecordRaw[] = [
@@ -13,6 +19,11 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true }, // 로그인 없이 접근 가능
   },
   {
+    // 루트로 들어오면 /projects로 보내기
+    path: "/",
+    redirect: "/projects",
+  },
+  {
     path: "/projects",
     name: "projectList",
     component: ProjectListView,
@@ -21,6 +32,21 @@ const routes: RouteRecordRaw[] = [
     path: "/projects/:id",
     name: "projectDetail",
     component: ProjectDetailView,
+  },
+  {
+    path: "/workspaces",
+    name: "workspaceList",
+    component: WorkspaceListView,
+  },
+  {
+    path: "/docs",
+    name: "docs",
+    component: DocsView,
+  },
+  {
+    path: "/settings",
+    name: "settings",
+    component: SettingsView,
   },
   {
     path: "/:pathMatch(.*)*",
