@@ -29,12 +29,12 @@
 
         <form class="login-form" @submit.prevent="onSubmit">
           <label class="field">
-            <span class="field-label">이메일</span>
+            <span class="field-label">아이디</span>
             <input
-              v-model="email"
-              type="email"
+              v-model="username"
+              type="text"
               class="field-input"
-              placeholder="name@company.com"
+              placeholder="아이디를 입력하세요"
               required
             />
           </label>
@@ -49,6 +49,8 @@
               required
             />
           </label>
+
+          <p v-if="errorMsg" class="error-msg">{{ errorMsg }}</p>
 
           <div class="field-row between">
             <label class="checkbox">
@@ -81,30 +83,42 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRouter, useRoute } from "vue-router";  
-import { setCurrentUser } from "@/auth";            // ⭐ 추가
+import { useRouter, useRoute } from "vue-router";
+import { setCurrentUser, type AuthUser } from "@/auth";
 
 const router = useRouter();
-const route = useRoute();                           // ⭐ 추가
+const route = useRoute();
 
-
-const email = ref("");
+const username = ref("");
 const password = ref("");
 const remember = ref(true);
+const errorMsg = ref("");
+
+// 하드코딩된 계정 목록
+const ACCOUNTS: Array<{ username: string; password: string; user: AuthUser }> = [
+  {
+    username: "admin1",
+    password: "mhg1018!",
+    user: { email: "admin1", role: "SUPERADMIN" },
+  },
+];
 
 const onSubmit = () => {
-  const trimmed = email.value.trim();
+  errorMsg.value = "";
+  const trimmedUsername = username.value.trim();
+  const trimmedPassword = password.value;
 
-  //  superadmin 여부 체크
-  const isSuperAdmin = trimmed === "superadmin@dtms.dev";
+  const matched = ACCOUNTS.find(
+    (a) => a.username === trimmedUsername && a.password === trimmedPassword
+  );
 
-  //  로그인한 유저 정보를 localStorage에 저장
-  setCurrentUser({
-    email: trimmed,
-    role: isSuperAdmin ? "SUPERADMIN" : "USER",
-  });
+  if (!matched) {
+    errorMsg.value = "아이디 또는 비밀번호가 올바르지 않습니다.";
+    return;
+  }
 
-  //  redirect 쿼리가 있으면 거기로, 아니면 /projects로
+  setCurrentUser(matched.user);
+
   const redirect = route.query.redirect as string | undefined;
   if (redirect) {
     router.push(redirect);
@@ -243,6 +257,16 @@ const onSubmit = () => {
 .field-input:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+}
+
+.error-msg {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 0.8rem;
 }
 
 .field-row.between {
