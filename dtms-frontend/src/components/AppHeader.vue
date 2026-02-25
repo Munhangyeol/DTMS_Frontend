@@ -50,17 +50,66 @@
         <button class="header-cta" type="button">
           워크스페이스 연결
         </button>
-        <div class="user-circle">MH</div>
+        <div class="user-menu" ref="userMenuRef">
+          <button class="user-circle" type="button" @click="toggleMenu" :title="user?.name ?? ''">
+            {{ userInitials }}
+          </button>
+          <div v-if="menuOpen" class="user-dropdown">
+            <div class="user-info">
+              <span class="user-name">{{ user?.name }}</span>
+              <span class="user-email">{{ user?.email }}</span>
+            </div>
+            <button class="logout-btn" type="button" @click="onLogout">
+              로그아웃
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import { getCurrentUser } from "@/auth";
+import { logout } from "@/api/dtmsApi";
 
 const router = useRouter();
 const route = useRoute();
+
+const user = computed(() => getCurrentUser());
+const menuOpen = ref(false);
+const userMenuRef = ref<HTMLElement | null>(null);
+
+const userInitials = computed(() => {
+  const name = user.value?.name ?? "";
+  return name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "??";
+});
+
+const toggleMenu = () => {
+  menuOpen.value = !menuOpen.value;
+};
+
+const onLogout = async () => {
+  menuOpen.value = false;
+  await logout();
+  router.push({ name: "login" });
+};
+
+const onClickOutside = (e: MouseEvent) => {
+  if (userMenuRef.value && !userMenuRef.value.contains(e.target as Node)) {
+    menuOpen.value = false;
+  }
+};
+
+onMounted(() => document.addEventListener("click", onClickOutside));
+onUnmounted(() => document.removeEventListener("click", onClickOutside));
 
 const goProjects = () => router.push({ name: "projectList" });
 const goWorkspaces = () => router.push({ name: "workspaceList" });
@@ -171,6 +220,10 @@ const goSettings = () => router.push({ name: "settings" });
   background: #f3f4f6;
 }
 
+.user-menu {
+  position: relative;
+}
+
 .user-circle {
   width: 28px;
   height: 28px;
@@ -178,9 +231,65 @@ const goSettings = () => router.push({ name: "settings" });
   background: #111827;
   color: #e5e7eb;
   font-size: 0.76rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.user-circle:hover {
+  opacity: 0.85;
+}
+
+.user-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  min-width: 180px;
+  padding: 8px 0;
+  z-index: 100;
+}
+
+.user-info {
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.user-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.user-email {
+  font-size: 0.72rem;
+  color: #9ca3af;
+}
+
+.logout-btn {
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 0.82rem;
+  color: #dc2626;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.logout-btn:hover {
+  background: #fef2f2;
 }
 
 @media (max-width: 768px) {

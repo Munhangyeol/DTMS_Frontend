@@ -29,13 +29,14 @@
 
         <form class="login-form" @submit.prevent="onSubmit">
           <label class="field">
-            <span class="field-label">아이디</span>
+            <span class="field-label">이메일</span>
             <input
-              v-model="username"
-              type="text"
+              v-model="email"
+              type="email"
               class="field-input"
-              placeholder="아이디를 입력하세요"
+              placeholder="이메일을 입력하세요"
               required
+              :disabled="loading"
             />
           </label>
 
@@ -47,6 +48,7 @@
               class="field-input"
               placeholder="비밀번호를 입력하세요"
               required
+              :disabled="loading"
             />
           </label>
 
@@ -62,8 +64,9 @@
             </button>
           </div>
 
-          <button type="submit" class="login-btn">
-            로그인
+          <button type="submit" class="login-btn" :disabled="loading">
+            <span v-if="loading" class="btn-spinner"></span>
+            <span>{{ loading ? '로그인 중...' : '로그인' }}</span>
           </button>
 
           <div class="divider-row">
@@ -72,7 +75,7 @@
             <span class="divider-line"></span>
           </div>
 
-          <button type="button" class="sso-btn">
+          <button type="button" class="sso-btn" :disabled="loading">
             SSO로 로그인 (SAML / OAuth)
           </button>
         </form>
@@ -82,48 +85,43 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRouter, useRoute } from "vue-router";
-import { setCurrentUser, type AuthUser } from "@/auth";
+import { ref } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
+import { login } from '@/api/dtmsApi';
 
 const router = useRouter();
 const route = useRoute();
 
-const username = ref("");
-const password = ref("");
+const email = ref('');
+const password = ref('');
 const remember = ref(true);
-const errorMsg = ref("");
+const errorMsg = ref('');
+const loading = ref(false);
 
-// 하드코딩된 계정 목록
-const ACCOUNTS: Array<{ username: string; password: string; user: AuthUser }> = [
-  {
-    username: "admin1",
-    password: "mhg1018!",
-    user: { email: "admin1", role: "SUPERADMIN" },
-  },
-];
+const onSubmit = async () => {
+  errorMsg.value = '';
+  loading.value = true;
 
-const onSubmit = () => {
-  errorMsg.value = "";
-  const trimmedUsername = username.value.trim();
-  const trimmedPassword = password.value;
+  try {
+    await login({ email: email.value.trim(), password: password.value });
 
-  const matched = ACCOUNTS.find(
-    (a) => a.username === trimmedUsername && a.password === trimmedPassword
-  );
-
-  if (!matched) {
-    errorMsg.value = "아이디 또는 비밀번호가 올바르지 않습니다.";
-    return;
-  }
-
-  setCurrentUser(matched.user);
-
-  const redirect = route.query.redirect as string | undefined;
-  if (redirect) {
-    router.push(redirect);
-  } else {
-    router.push({ name: "projectList" });
+    const redirect = route.query.redirect as string | undefined;
+    if (redirect) {
+      router.push(redirect);
+    } else {
+      router.push({ name: 'projectList' });
+    }
+  } catch (err: unknown) {
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status === 401) {
+      errorMsg.value = '이메일 또는 비밀번호가 올바르지 않습니다.';
+    } else if (status === 400) {
+      errorMsg.value = '이메일과 비밀번호를 모두 입력해 주세요.';
+    } else {
+      errorMsg.value = '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+    }
+  } finally {
+    loading.value = false;
   }
 };
 </script>
@@ -259,6 +257,11 @@ const onSubmit = () => {
   box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
 }
 
+.field-input:disabled {
+  background: #f9fafb;
+  color: #9ca3af;
+}
+
 .error-msg {
   margin: 0;
   padding: 8px 10px;
@@ -314,10 +317,32 @@ const onSubmit = () => {
   padding: 8px 0;
   cursor: pointer;
   box-shadow: 0 12px 22px rgba(37, 99, 235, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-.login-btn:hover {
+.login-btn:hover:not(:disabled) {
   background: #1e40af;
+}
+
+.login-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 /* 구분선 */
@@ -350,8 +375,13 @@ const onSubmit = () => {
   color: #111827;
 }
 
-.sso-btn:hover {
+.sso-btn:hover:not(:disabled) {
   background: #f3f4f6;
+}
+
+.sso-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* 반응형 */

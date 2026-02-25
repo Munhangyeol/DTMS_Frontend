@@ -1,12 +1,102 @@
 // src/api/dtmsApi.ts
-import axios from "axios";
+import axios from 'axios';
+import {
+  getAccessToken,
+  getRefreshToken,
+  updateAccessToken,
+  clearSession,
+  saveSession,
+  type AuthUser,
+} from '@/auth';
 
 const api = axios.create({
-  baseURL: "http://localhost:8080/api",
+  baseURL: 'http://localhost:8080/api',
 });
 
+// ===== 요청 인터셉터: Authorization 헤더 자동 주입 =====
+api.interceptors.request.use((config) => {
+  const token = getAccessToken();
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// ===== 응답 인터셉터: 언래핑 + 401 처리 =====
+api.interceptors.response.use(
+  (response) => {
+    // 서버 응답: { success: true, data: {...} } → data만 추출
+    const body = response.data;
+    if (body && typeof body === 'object' && 'success' in body) {
+      response.data = body.data ?? null;
+    }
+    return response;
+  },
+  async (error) => {
+    const originalRequest = error.config;
+
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      originalRequest.url !== '/auth/refresh'
+    ) {
+      originalRequest._retry = true;
+
+      const refreshToken = getRefreshToken();
+      if (refreshToken) {
+        try {
+          const res = await api.post('/auth/refresh', { refreshToken });
+          // 인터셉터를 거쳐 data 언래핑: { accessToken } 형태
+          const newAccessToken: string = res.data?.accessToken ?? res.data;
+          updateAccessToken(newAccessToken);
+          originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;
+          return api(originalRequest);
+        } catch {
+          clearSession();
+          window.location.href = '/login';
+          return Promise.reject(error);
+        }
+      }
+
+      clearSession();
+      window.location.href = '/login';
+    }
+
+    return Promise.reject(error);
+  },
+);
+
+// ===== 인증 =====
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface LoginResult {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUser;
+}
+
+export async function login(payload: LoginPayload): Promise<void> {
+  const res = await api.post<LoginResult>('/auth/login', payload);
+  const { accessToken, refreshToken, user } = res.data;
+  saveSession(accessToken, refreshToken, user);
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await api.post('/auth/logout');
+  } finally {
+    clearSession();
+  }
+}
+
+// ===== 타입 정의 =====
+
 export interface DbConnectionInfo {
-  dbType: "MYSQL" | "POSTGRES";
+  dbType: 'MYSQL' | 'POSTGRES';
   host: string;
   port: number;
   databaseName: string;
@@ -35,7 +125,6 @@ export interface ErdRelation {
   id: string;
   fromTableId: string;
   toTableId: string;
-  // 나중에 fromColumnId / toColumnId 도 추가 가능
 }
 
 export interface ErdModel {
@@ -53,45 +142,43 @@ export interface Project {
   updatedAt: string;
 }
 
-// 프로젝트 생성
+// ===== Project API =====
+
 export async function createProject(payload: {
   name: string;
   description?: string;
+  workspaceId?: number;
   dbConnection: DbConnectionInfo;
-}) {
-  const res = await api.post("/projects", payload);
+}): Promise<Project> {
+  const res = await api.post('/projects', payload);
   return res.data as Project;
 }
 
-// 프로젝트 리스트 조회
-export async function fetchProjects() {
-  const res = await api.get("/projects");
+export async function fetchProjects(): Promise<Project[]> {
+  const res = await api.get('/projects');
   return res.data as Project[];
 }
 
-// 프로젝트 상세 조회
-export async function fetchProject(id: number) {
+export async function fetchProject(id: number): Promise<Project> {
   const res = await api.get(`/projects/${id}`);
   return res.data as Project;
 }
 
-// ERD 저장 & (옵션) DB 적용
+// ===== ERD / DDL API =====
+
 export async function updateErd(
   projectId: number,
   erd: ErdModel,
-  applyToDb: boolean
+  applyToDb: boolean,
 ) {
-  const res = await api.put(`/projects/${projectId}/erd`, {
-    erd,
-    applyToDb,
-  });
+  const res = await api.put(`/projects/${projectId}/erd`, { erd, applyToDb });
   return res.data;
 }
 
-// DDL 미리보기
-export async function previewDdl(projectId: number, erd: ErdModel) {
-  const res = await api.post(`/projects/${projectId}/ddl/preview`, {
-    erd,
-  });
+export async function previewDdl(
+  projectId: number,
+  erd: ErdModel,
+): Promise<{ ddl: string }> {
+  const res = await api.post(`/projects/${projectId}/ddl/preview`, { erd });
   return res.data as { ddl: string };
 }

@@ -42,7 +42,7 @@
     v-for="line in relationLines"
     :key="line.id"
     class="relation-group"
-    @click.stop="onRelationClick(line.id, $event)"          
+    @click.stop="onRelationClick(line.id)"
     @contextmenu.prevent="onRelationRightClick(line.id)"   
   >
       <title>이 관계선을 오른쪽 버튼으로 클릭하면 삭제할 수 있습니다.</title>
@@ -583,6 +583,7 @@ const onRelationClick = (id: string) => {
     (p) => p.from === currentFrom && p.to === currentTo
   );
   const next = patterns[(idx + 1) % patterns.length];
+  if (!next) return;
 
   rel.fromCardinality = next.from;
   rel.toCardinality = next.to;
@@ -676,14 +677,16 @@ const relationLines = computed(() => {
     const points = pointsArr.map(([px, py]) => `${px},${py}`).join(" ");
 
     // 라벨 위치: 첫 segment / 마지막 segment 중간
-    const firstSegMidX = (pointsArr[0][0] + pointsArr[1][0]) / 2;
-    const firstSegMidY = (pointsArr[0][1] + pointsArr[1][1]) / 2;
+    const p0 = pointsArr[0] as [number, number];
+    const p1 = pointsArr[1] as [number, number];
+    const firstSegMidX = (p0[0] + p1[0]) / 2;
+    const firstSegMidY = (p0[1] + p1[1]) / 2;
 
     const lastIndex = pointsArr.length - 1;
-    const lastSegMidX =
-      (pointsArr[lastIndex][0] + pointsArr[lastIndex - 1][0]) / 2;
-    const lastSegMidY =
-      (pointsArr[lastIndex][1] + pointsArr[lastIndex - 1][1]) / 2;
+    const pLast = pointsArr[lastIndex] as [number, number];
+    const pPrev = pointsArr[lastIndex - 1] as [number, number];
+    const lastSegMidX = (pLast[0] + pPrev[0]) / 2;
+    const lastSegMidY = (pLast[1] + pPrev[1]) / 2;
 
     const fromLabelX = firstSegMidX;
     const fromLabelY = firstSegMidY - 4;
