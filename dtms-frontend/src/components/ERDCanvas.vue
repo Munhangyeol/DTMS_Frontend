@@ -714,86 +714,109 @@ const relationLines = computed(() => {
 </script>
 
 <style scoped>
+/* ── 래퍼 ───────────────────────────────────────────────── */
 .erd-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", system-ui, sans-serif;
 }
 
+/* ── 툴바 ───────────────────────────────────────────────── */
 .toolbar {
-  margin-bottom: 4px;
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-/* 줌 컨트롤 */
+.toolbar > button:first-child {
+  border: 1px solid #2563eb;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #2563eb;
+  color: #f9fafb;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.toolbar > button:first-child:hover {
+  background: #1d4ed8;
+}
+
+.rel-btn {
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  padding: 5px 14px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  color: #374151;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.rel-btn:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.04);
+}
+
+/* ── 줌 컨트롤 ──────────────────────────────────────────── */
 .zoom-group {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.76rem;
+  color: #6b7280;
 }
 
 .zoom-btn,
 .zoom-reset {
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
   border: 1px solid #d1d5db;
-  background: #f9fafb;
+  background: #ffffff;
   cursor: pointer;
+  font-size: 0.76rem;
+  color: #374151;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 .zoom-btn:hover,
 .zoom-reset:hover {
-  background: #f3f4f6;
+  border-color: #2563eb;
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.04);
 }
 
 .zoom-label {
-  min-width: 48px;
+  min-width: 44px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.rel-btn {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid #d1d5db;
-  background: #f9fafb;
-  cursor: pointer;
-}
-.rel-btn:hover {
-  background: #f3f4f6;
-}
-
-/* 스크롤 가능한 큰 작업 영역 */
+/* ── 스크롤 캔버스 영역 ─────────────────────────────────── */
 .canvas-scroll {
-  border: 1px solid #ddd;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
   height: 70vh;
   min-height: 500px;
   overflow: auto;
 }
 
-/* 실제 캔버스 평면 */
+/* ── 실제 캔버스 평면 ───────────────────────────────────── */
 .erd-canvas {
   position: relative;
   width: 2200px;
   height: 1400px;
-  background: repeating-linear-gradient(
-      0deg,
-      #fafafa,
-      #fafafa 19px,
-      #f0f0f0 20px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      #fafafa,
-      #fafafa 19px,
-      #f0f0f0 20px
-    );
+  background-color: #f8faff;
+  background-image:
+    radial-gradient(circle, #c7d2fe 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* 관계선 SVG 레이어: 뒤로 보내고 기본 이벤트 막기 */
+/* ── 관계선 SVG ─────────────────────────────────────────── */
 .relation-layer {
   position: absolute;
   inset: 0;
@@ -801,51 +824,59 @@ const relationLines = computed(() => {
   pointer-events: none;
 }
 
-/* 선 그룹은 stroke 영역에서만 클릭 가능 */
 .relation-group {
   pointer-events: visibleStroke;
 }
 
 .relation-line {
-  stroke: #9ca3af;
-  stroke-width: 2;
+  stroke: #94a3b8;
+  stroke-width: 1.5;
   fill: none;
 }
 
 .card-label {
   font-size: 10px;
-  fill: #4b5563;
+  fill: #64748b;
   user-select: none;
 }
 
-/* 테이블 박스: 항상 선보다 위 */
+.relation-group:hover .relation-line {
+  stroke: #2563eb;
+  stroke-width: 2.5;
+}
+.relation-group:hover .card-label {
+  fill: #2563eb;
+  font-weight: 600;
+}
+
+/* ── 테이블 노드 ────────────────────────────────────────── */
 .table-node {
   position: absolute;
   z-index: 2;
-  width: 320px; /* column-table 기준 */
-  background: white;
-  border: 1px solid #bbb;
-  border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  width: 320px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
   cursor: move;
   user-select: none;
   font-size: 12px;
   box-sizing: border-box;
   overflow: hidden;
+  transition: box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
-/* 선택 시 하이라이트 */
 .table-node.selected {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
-/* 테이블 헤더 */
+/* ── 테이블 헤더 ────────────────────────────────────────── */
 .table-header {
-  background: #409eff;
+  background: #2563eb;
   color: white;
-  padding: 4px 6px;
-  border-radius: 6px 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 8px 8px 0 0;
 }
 
 .table-title-input {
@@ -858,114 +889,107 @@ const relationLines = computed(() => {
   outline: none;
 }
 
-/* 컬럼 리스트 전체 */
+/* ── 컬럼 영역 ──────────────────────────────────────────── */
 .columns {
-  padding: 4px 6px 6px 6px;
+  padding: 4px 6px 6px;
 }
 
-/* 컬럼 테이블 */
 .column-table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed; /* 열 너비 고정 */
+  table-layout: fixed;
 }
 
-/* 각 행 */
 .column-row {
-  border-bottom: 1px dashed #e5e5e5;
+  border-bottom: 1px solid #f3f4f6;
+}
+.column-row:last-child {
+  border-bottom: none;
 }
 
-/* 셀들 */
 .col-name-cell,
 .col-type-cell,
 .pk-cell {
-  padding: 2px 4px;
+  padding: 3px 4px;
 }
 
-.col-name-cell {
-  width: auto;
-}
+.col-name-cell  { width: auto; }
+.col-type-cell  { width: 120px; }
+.pk-cell        { width: 40px; text-align: right; white-space: nowrap; }
 
-.col-type-cell {
-  width: 120px;
-}
-
-.pk-cell {
-  width: 40px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* 컬럼명 입력 */
-.col-name-input {
-  width: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  border-bottom: 1px dashed #ccc;
-  font-size: 11px;
-  box-sizing: border-box;
-}
-
-/* 타입 입력 */
+.col-name-input,
 .col-type-input {
   width: 100%;
   border: none;
   outline: none;
   background: transparent;
-  border-bottom: 1px dashed #ccc;
+  border-bottom: 1px dashed #e5e7eb;
   font-size: 11px;
   box-sizing: border-box;
+  color: #111827;
+}
+
+.col-type-input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: #6b7280;
 }
 
-/* PK 표시 */
+/* ── PK 뱃지 ────────────────────────────────────────────── */
 .pk-badge {
   font-size: 10px;
-  background: #f56c6c;
-  color: white;
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.25);
   border-radius: 3px;
   padding: 0 4px;
   height: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-weight: 600;
 }
 
-/* 컬럼 추가 버튼 */
+/* ── 컬럼 추가 버튼 ─────────────────────────────────────── */
 .add-col-btn {
   margin-top: 4px;
   font-size: 11px;
-  border: none;
-  background: #f5f7fa;
+  border: 1px dashed #d1d5db;
+  background: transparent;
   cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 3px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: #9ca3af;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.12s ease, color 0.12s ease;
 }
 .add-col-btn:hover {
-  background: #e4e7ed;
+  border-color: #2563eb;
+  color: #2563eb;
 }
 
-/* ===== 모달 ===== */
+/* ── 모달 ───────────────────────────────────────────────── */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.35);
+  background: rgba(15, 23, 42, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 50;
+  backdrop-filter: blur(2px);
 }
 
 .modal {
   width: 380px;
   max-width: calc(100% - 32px);
-  background: white;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 10px;
-  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.35);
-  padding: 16px 18px 14px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+  padding: 18px 20px 16px;
   box-sizing: border-box;
 }
 
@@ -973,13 +997,14 @@ const relationLines = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 0.94rem;
   font-weight: 600;
+  color: #0f172a;
 }
 
 .modal-close {
@@ -987,70 +1012,79 @@ const relationLines = computed(() => {
   background: transparent;
   cursor: pointer;
   font-size: 14px;
+  color: #9ca3af;
+  transition: color 0.12s ease;
+}
+.modal-close:hover {
+  color: #374151;
 }
 
 .modal-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .field-row {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.78rem;
 }
 
 .field-row label {
-  color: #4b5563;
+  color: #6b7280;
+  font-weight: 500;
 }
 
 .field-row select {
-  padding: 4px 6px;
+  padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid #d1d5db;
-  font-size: 12px;
+  font-size: 0.78rem;
+  color: #111827;
+  outline: none;
+  background: #ffffff;
+  transition: border-color 0.12s ease;
+}
+.field-row select:focus {
+  border-color: #2563eb;
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 .modal-secondary,
 .modal-primary {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
   cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .modal-secondary {
   border: 1px solid #d1d5db;
-  background: #f9fafb;
+  background: #ffffff;
+  color: #374151;
 }
 .modal-secondary:hover {
-  background: #f3f4f6;
+  border-color: #9ca3af;
+  background: #f9fafb;
 }
 
 .modal-primary {
   border: none;
   background: #2563eb;
-  color: white;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
 }
 .modal-primary:hover {
   background: #1d4ed8;
-}
-.relation-group:hover .relation-line {
-  stroke: #2563eb;   /* 파란색 하이라이트 */
-  stroke-width: 3;   /* 조금 더 두껍게 */
-}
-
-.relation-group:hover .card-label {
-  fill: #2563eb;     /* 카디널리티 글자도 같이 파랗게 */
-  font-weight: 600;
 }
 </style>

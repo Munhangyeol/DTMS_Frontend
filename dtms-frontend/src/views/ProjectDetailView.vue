@@ -1,30 +1,33 @@
 <!-- src/views/ProjectDetailView.vue -->
 <template>
   <div class="page">
-    <div class="page-inner">
-      <!-- 상단: 뒤로가기 -->
-      <button class="back-button" @click="goBack">
-        ← 프로젝트 목록으로
+    <AppHeader />
+
+    <main class="page-main">
+      <!-- 뒤로가기 -->
+      <button class="back-btn" @click="goBack">
+        <svg viewBox="0 0 16 16" fill="none">
+          <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        프로젝트 목록
       </button>
 
-      <!-- 헤더 + 메타 정보 -->
-      <header class="header">
-        <div class="header-main">
-          <h1 class="project-title">
-            {{ project?.name || "프로젝트 상세" }}
-          </h1>
-          <p class="project-desc">
-            {{ project?.description || "프로젝트 설명이 없습니다." }}
-          </p>
-
-          <div class="tag-row" v-if="project">
-            <span class="tag db-type-tag">{{ project.dbConnection.dbType }}</span>
-            <span class="tag env-tag">Dummy · Local Preview</span>
+      <!-- 페이지 헤더 -->
+      <div class="page-header">
+        <div class="header-left">
+          <h1 class="page-title">{{ project?.name || "프로젝트 상세" }}</h1>
+          <p class="page-desc">{{ project?.description || "프로젝트 설명이 없습니다." }}</p>
+          <div v-if="project" class="tag-row">
+            <span
+              class="db-tag"
+              :class="project.dbConnection.dbType === 'MYSQL' ? 'db-mysql' : 'db-pg'"
+            >{{ project.dbConnection.dbType }}</span>
+            <span class="env-tag">Local Preview</span>
           </div>
         </div>
 
-        <div v-if="project" class="header-meta">
-          <div class="meta-title">DB 연결 정보</div>
+        <div v-if="project" class="meta-card">
+          <p class="meta-card-title">DB 연결 정보</p>
           <dl class="meta-list">
             <div class="meta-row">
               <dt>Host</dt>
@@ -36,7 +39,7 @@
             </div>
             <div class="meta-row">
               <dt>Database</dt>
-              <dd>{{ project.dbConnection.databaseName }}</dd>
+              <dd class="dd-accent">{{ project.dbConnection.databaseName }}</dd>
             </div>
             <div class="meta-row">
               <dt>User</dt>
@@ -44,35 +47,32 @@
             </div>
           </dl>
         </div>
-      </header>
+      </div>
 
-      <!-- 본문: ERD 영역 -->
-      <main class="content">
-        <section v-if="project" class="erd-section">
-          <div class="erd-section-header">
-            <div>
-              <h2 class="erd-title">ERD 설계</h2>
-              <p class="erd-subtitle">
-                테이블을 드래그해서 위치를 조정하고, 컬럼과 관계를 편집할 수 있습니다.
-              </p>
-            </div>
-
-            <div class="erd-actions">
-              <button class="secondary-btn">DDL 미리보기</button>
-              <button class="secondary-btn">Migration 생성</button>
-            </div>
+      <!-- ERD 섹션 -->
+      <section v-if="project" class="erd-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">ERD 설계</h2>
+            <p class="section-sub">테이블을 드래그해서 위치를 조정하고, 컬럼과 관계를 편집할 수 있습니다.</p>
           </div>
-
-          <div class="erd-card">
-            <ERDCanvas v-model:erd="erd" />
+          <div class="section-actions">
+            <button class="btn-secondary">DDL 미리보기</button>
+            <button class="btn-secondary">Migration 생성</button>
           </div>
-        </section>
+        </div>
 
-        <section v-else class="loading-state">
-          <p>프로젝트 정보를 불러오는 중...</p>
-        </section>
-      </main>
-    </div>
+        <div class="erd-card">
+          <ERDCanvas v-model:erd="erd" />
+        </div>
+      </section>
+
+      <!-- 로딩 -->
+      <div v-else class="loading-wrap">
+        <div class="spinner" />
+        <p class="loading-text">프로젝트 정보를 불러오는 중...</p>
+      </div>
+    </main>
   </div>
 </template>
 
@@ -80,6 +80,7 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ERDCanvas from "../components/ERDCanvas.vue";
+import AppHeader from "../components/AppHeader.vue";
 import type { ErdModel } from "../api/dtmsApi";
 
 const route = useRoute();
@@ -96,8 +97,8 @@ const loadProject = async () => {
       projectId === 1
         ? "User Service"
         : projectId === 2
-        ? "Order Service"
-        : "Inventory Service",
+          ? "Order Service"
+          : "Inventory Service",
     description: "이 프로젝트는 더미 데이터를 기반으로 합니다.",
     dbConnection: {
       dbType: projectId === 2 ? "POSTGRES" : "MYSQL",
@@ -105,8 +106,8 @@ const loadProject = async () => {
         projectId === 1
           ? "localhost"
           : projectId === 2
-          ? "prod-db.example.com"
-          : "192.168.0.10",
+            ? "prod-db.example.com"
+            : "192.168.0.10",
       port: projectId === 2 ? 5432 : 3306,
       databaseName:
         projectId === 1 ? "user_db" : projectId === 2 ? "order" : "inventory",
@@ -121,27 +122,9 @@ const loadProject = async () => {
           x: 200,
           y: 150,
           columns: [
-            {
-              id: "u1",
-              name: "id",
-              type: "BIGINT",
-              nullable: false,
-              primaryKey: true,
-            },
-            {
-              id: "u2",
-              name: "email",
-              type: "VARCHAR(255)",
-              nullable: false,
-              primaryKey: false,
-            },
-            {
-              id: "u3",
-              name: "created_at",
-              type: "DATETIME",
-              nullable: false,
-              primaryKey: false,
-            },
+            { id: "u1", name: "id", type: "BIGINT", nullable: false, primaryKey: true },
+            { id: "u2", name: "email", type: "VARCHAR(255)", nullable: false, primaryKey: false },
+            { id: "u3", name: "created_at", type: "DATETIME", nullable: false, primaryKey: false },
           ],
         },
         {
@@ -150,37 +133,14 @@ const loadProject = async () => {
           x: 650,
           y: 320,
           columns: [
-            {
-              id: "o1",
-              name: "id",
-              type: "BIGINT",
-              nullable: false,
-              primaryKey: true,
-            },
-            {
-              id: "o2",
-              name: "user_id",
-              type: "BIGINT",
-              nullable: false,
-              primaryKey: false,
-            },
-            {
-              id: "o3",
-              name: "amount",
-              type: "INT",
-              nullable: false,
-              primaryKey: false,
-            },
+            { id: "o1", name: "id", type: "BIGINT", nullable: false, primaryKey: true },
+            { id: "o2", name: "user_id", type: "BIGINT", nullable: false, primaryKey: false },
+            { id: "o3", name: "amount", type: "INT", nullable: false, primaryKey: false },
           ],
         },
       ],
       relations: [
-        {
-          id: "rel_users_orders",
-          fromTableId: "tbl_orders",
-          toTableId: "tbl_users",
-          // 컬럼 단위 FK까지 나중에 확장 가능
-        },
+        { id: "rel_users_orders", fromTableId: "tbl_orders", toTableId: "tbl_users" },
       ],
     },
   };
@@ -195,122 +155,129 @@ const goBack = () => {
 
 onMounted(loadProject);
 </script>
+
 <style scoped>
-/* 전체 레이아웃: 리스트 페이지와 톤 통일 */
+/* ── 기본 ───────────────────────────────────────────────── */
 .page {
-  width: 100%;
   min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  box-sizing: border-box;
-  padding: 32px 16px;
-  background: radial-gradient(circle at top, #e5edff 0, #f9fafb 45%, #f9fafb 100%);
+  background: radial-gradient(circle at top, #e0ebff 0, #f5f7fb 38%, #f5f7fb 100%);
+  color: #0f172a;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
-  color: #0f172a;
 }
 
-.page-inner {
-  width: 1100px;
-  max-width: 100%;
-  margin-top: 8px;
-  margin-bottom: 24px;
-  padding: 24px 28px 32px;
-  background: #ffffff;
-  border-radius: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.12);
-  box-sizing: border-box;
+.page-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 24px 60px;
 }
 
-/* 뒤로가기 버튼 */
-.back-button {
-  border: none;
-  background: transparent;
-  color: #6b7280;
-  font-size: 12px;
-  padding: 0;
-  margin-bottom: 18px;
-  cursor: pointer;
+/* ── 뒤로가기 ───────────────────────────────────────────── */
+.back-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 0.82rem;
+  padding: 0;
+  margin-bottom: 20px;
+  cursor: pointer;
+  transition: color 0.12s ease;
 }
 
-.back-button:hover {
-  color: #374151;
+.back-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
-/* 헤더 레이아웃 */
-.header {
+.back-btn:hover {
+  color: #2563eb;
+}
+
+/* ── 페이지 헤더 ────────────────────────────────────────── */
+.page-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 32px;
-  margin-bottom: 24px;
+  gap: 24px;
+  margin-bottom: 28px;
 }
 
-.header-main {
+.header-left {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-.project-title {
+.page-title {
+  margin: 0;
   font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0;
+  font-weight: 600;
   letter-spacing: -0.03em;
+  color: #0f172a;
 }
 
-.project-desc {
-  font-size: 0.86rem;
+.page-desc {
   margin: 0;
+  font-size: 0.86rem;
   color: #6b7280;
   line-height: 1.5;
 }
 
-/* 태그 라인 */
+/* ── 태그 ───────────────────────────────────────────────── */
 .tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
-.tag {
+.db-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
   font-size: 0.72rem;
-  padding: 2px 10px;
-  border-radius: 999px;
-  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
-.db-type-tag {
-  background: #eef2ff;
-  color: #4338ca;
-  font-weight: 600;
+.db-mysql {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.db-pg {
+  background: rgba(129, 140, 248, 0.12);
+  color: #818cf8;
+  border: 1px solid rgba(129, 140, 248, 0.3);
 }
 
 .env-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
   background: #f3f4f6;
   color: #4b5563;
-}
-
-/* 오른쪽 DB 메타 카드 */
-.header-meta {
-  padding: 10px 14px;
-  border-radius: 14px;
   border: 1px solid #e5e7eb;
-  background: #f9fafb;
-  min-width: 260px;
 }
 
-.meta-title {
+/* ── DB 메타 카드 ────────────────────────────────────────── */
+.meta-card {
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  padding: 16px 18px;
+  min-width: 260px;
+  flex-shrink: 0;
+}
+
+.meta-card-title {
+  margin: 0 0 10px;
   font-size: 0.78rem;
   font-weight: 600;
   color: #4b5563;
-  margin-bottom: 8px;
 }
 
 .meta-list {
@@ -320,124 +287,143 @@ onMounted(loadProject);
 .meta-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   font-size: 0.78rem;
-  padding: 3px 0;
+  padding: 4px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.meta-row:last-child {
+  border-bottom: none;
 }
 
 .meta-row dt {
-  color: #6b7280;
+  color: #9ca3af;
 }
 
 .meta-row dd {
   margin: 0;
   color: #111827;
   text-align: right;
+  font-family: "Fira Code", "Cascadia Code", monospace;
+  font-size: 0.76rem;
 }
 
-/* 본문 */
-.content {
-  margin-top: 8px;
+.dd-accent {
+  color: #2563eb !important;
 }
 
-/* ERD 섹션 */
+/* ── ERD 섹션 ───────────────────────────────────────────── */
 .erd-section {
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.erd-section-header {
+.section-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 16px;
-  margin-bottom: 12px;
 }
 
-.erd-title {
+.section-title {
+  margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
-  margin: 0;
   letter-spacing: -0.02em;
+  color: #0f172a;
 }
 
-.erd-subtitle {
+.section-sub {
+  margin: 4px 0 0;
   font-size: 0.8rem;
   color: #6b7280;
-  margin: 4px 0 0;
   line-height: 1.5;
 }
 
-/* 상단 우측 액션 버튼 */
-.erd-actions {
+.section-actions {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
 
-.secondary-btn {
+.btn-secondary {
   border-radius: 999px;
   border: 1px solid #d1d5db;
   background: #ffffff;
-  padding: 6px 12px;
+  padding: 7px 14px;
   font-size: 0.78rem;
+  font-weight: 500;
   cursor: pointer;
   color: #374151;
-  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
   white-space: nowrap;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 
-.secondary-btn:hover {
-  background: #f3f4f6;
-  border-color: #9ca3af;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+.btn-secondary:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.04);
 }
 
-/* ERD 캔버스 카드 */
+/* ── ERD 캔버스 카드 ────────────────────────────────────── */
 .erd-card {
-  border-radius: 14px;
-  border: 1px solid #e5e7eb;
   background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
   padding: 8px;
-  box-sizing: border-box;
   overflow: hidden;
 }
 
-/* 로딩 상태 */
-.loading-state {
-  margin-top: 80px;
-  text-align: center;
-  color: #6b7280;
-  font-size: 0.86rem;
+/* ── 로딩 ───────────────────────────────────────────────── */
+.loading-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 80px 0;
 }
 
-/* 반응형 */
+.spinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid #e5e7eb;
+  border-top-color: #2563eb;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #6b7280;
+}
+
+/* ── 반응형 ─────────────────────────────────────────────── */
 @media (max-width: 900px) {
-  .page {
-    padding: 20px 12px;
+  .page-main {
+    padding-inline: 16px;
   }
 
-  .page-inner {
-    margin-top: 0;
-    margin-bottom: 16px;
-    padding: 20px 16px 28px;
-  }
-
-  .header {
+  .page-header {
     flex-direction: column;
     gap: 16px;
   }
 
-  .header-meta {
+  .meta-card {
     width: 100%;
+    min-width: 0;
   }
 
-  .erd-section-header {
+  .section-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-  }
-
-  .erd-actions {
-    align-self: flex-start;
   }
 }
 </style>

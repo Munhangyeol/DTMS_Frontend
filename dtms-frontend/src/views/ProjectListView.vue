@@ -3,132 +3,105 @@
   <div class="page">
     <AppHeader />
 
-    <!-- 메인 컨텐츠 -->
     <main class="page-main">
-      <!-- 상단 히어로 -->
-      <section class="page-hero">
-        <div class="hero-left">
-          <div class="hero-badge">PROJECTS</div>
-          <h1 class="hero-title">팀 DB 프로젝트를 한 곳에서 관리하세요</h1>
-          <p class="hero-subtitle">
-            서비스별 스키마, 연결 정보, ERD를 통합 관리하는
-            데이터 스키마 허브입니다.
-          </p>
-        </div>
+      <!-- 페이지 헤더 -->
+      <div class="page-header">
+        <h1 class="page-title">All projects</h1>
+        <button class="btn-new" @click="showCreateModal = true">
+          <span class="btn-icon">+</span> New project
+        </button>
+      </div>
 
-        <div class="hero-right">
-          <button class="primary-btn" @click="showCreateModal = true">
-            새 프로젝트 생성
-          </button>
-          <p class="hero-right-caption">
-            나중에 언제든지 프로젝트 설정에서 수정할 수 있어요.
-          </p>
+      <!-- 필터 바 -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none">
+            <circle cx="8.5" cy="8.5" r="5.5" stroke="#6b7280" stroke-width="1.5" />
+            <path d="M13 13l3.5 3.5" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="searchQuery"
+            class="search-input"
+            type="text"
+            placeholder="Search projects..."
+          />
         </div>
-      </section>
+        <select class="sort-select" v-model="sortOption">
+          <option value="recent">Recently updated</option>
+          <option value="name">Name (A-Z)</option>
+        </select>
+      </div>
 
-      <!-- 상단 메타 / 정렬 -->
-      <section class="page-meta">
-        <div class="meta-left">
-          <span class="meta-label">전체 프로젝트</span>
-          <span class="meta-value">{{ projects.length }}개</span>
-        </div>
-        <div class="meta-right">
-          <label class="meta-sort-label">
-            정렬
-            <select class="meta-select" v-model="sortOption">
-              <option value="recent">최근 수정순</option>
-              <option value="name">이름순</option>
-            </select>
-          </label>
-        </div>
-      </section>
+      <!-- 로딩 -->
+      <div v-if="isLoading" class="loading-wrap">
+        <div class="spinner" />
+        <p class="loading-text">Loading projects...</p>
+      </div>
 
-      <section class="project-section">
-        <!-- 로딩 상태 -->
-        <div v-if="isLoading" class="loading-state">
-          <div class="loading-dot-row">
-            <span class="loading-dot" />
-            <span class="loading-dot" />
-            <span class="loading-dot" />
+      <!-- 그리드 -->
+      <div v-else class="project-grid">
+        <!-- 프로젝트 카드 -->
+        <article
+          v-for="p in filteredProjects"
+          :key="p.id"
+          class="project-card"
+          @click="goDetail(p.id)"
+        >
+          <div class="card-header">
+            <span class="status-dot" />
+            <span
+              class="db-tag"
+              :class="p.dbConnection.dbType === 'MYSQL' ? 'db-mysql' : 'db-pg'"
+            >{{ p.dbConnection.dbType }}</span>
           </div>
-          <p class="loading-title">프로젝트를 불러오는 중이에요</p>
-          <p class="loading-sub">
-            잠시 후, 팀에서 사용하는 DB 프로젝트들이 한눈에 정리됩니다.
-          </p>
-        </div>
 
-        <!-- 로딩 끝났을 때 -->
-        <template v-else>
-          <!-- 프로젝트 리스트 -->
-          <div v-if="projects.length" class="project-list">
-            <article
-              v-for="p in sortedProjects"
-              :key="p.id"
-              class="project-row"
-              @click="goDetail(p.id)"
+          <div class="card-body">
+            <div
+              class="card-avatar"
+              :class="p.dbConnection.dbType === 'MYSQL' ? 'avatar-mysql' : 'avatar-pg'"
             >
-              <div class="row-main">
-                <div class="row-title-line">
-                  <h2 class="row-title">{{ p.name }}</h2>
-                  <span class="pill pill-id">#{{ p.id }}</span>
-                </div>
-
-                <p class="row-desc">
-                  {{ p.description || "프로젝트 설명이 없습니다." }}
-                </p>
-
-                <div class="row-tags">
-                  <span class="tag-chip strong">{{ p.dbConnection.dbType }}</span>
-                  <span class="tag-chip subtle">
-                    {{ p.dbConnection.host }}:{{ p.dbConnection.port }}
-                  </span>
-                  <span class="tag-chip subtle db-name">
-                    {{ p.dbConnection.databaseName }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="row-right">
-                <div class="row-meta">
-                  <div class="meta-block">
-                    <span class="meta-label">최근 수정</span>
-                    <span class="meta-value">
-                      {{ formatDate(p.updatedAt) }}
-                    </span>
-                  </div>
-                  <div class="meta-block">
-                    <span class="meta-label">생성일</span>
-                    <span class="meta-value subtle">
-                      {{ formatDate(p.createdAt) }}
-                    </span>
-                  </div>
-                </div>
-                <div class="row-chevron">
-                  ›
-                </div>
-              </div>
-            </article>
+              {{ p.name.charAt(0).toUpperCase() }}
+            </div>
+            <h2 class="card-name">{{ p.name }}</h2>
+            <p class="card-db">{{ p.dbConnection.databaseName }}</p>
+            <p class="card-desc">{{ p.description || "No description" }}</p>
           </div>
 
-          <!-- 빈 상태 -->
-          <div v-else class="empty-state">
-            <div class="empty-icon">DB</div>
-            <h3>아직 등록된 DB 프로젝트가 없어요</h3>
-            <p>
-              마이크로서비스, 사내 시스템, 분석 DB까지<br />
-              각 도메인별 스키마를 프로젝트로 분리해 관리해 보세요.
-            </p>
-            <button class="primary-btn" @click="showCreateModal = true">
-              첫 프로젝트 만들기
-            </button>
-            <p class="empty-hint">
-              예: <span class="hint-pill">User Service</span>
-              <span class="hint-pill">Order Service</span>
-              <span class="hint-pill">Analytics DWH</span>
-            </p>
+          <div class="card-footer">
+            <span class="footer-host">{{ p.dbConnection.host }}:{{ p.dbConnection.port }}</span>
+            <span class="footer-date">Updated {{ formatDate(p.updatedAt) }}</span>
           </div>
-        </template>
-      </section>
+        </article>
+
+        <!-- 새 프로젝트 카드 (dashed) -->
+        <button class="card-new" @click="showCreateModal = true">
+          <span class="card-new-icon">+</span>
+          <span class="card-new-label">New project</span>
+        </button>
+      </div>
+
+      <!-- 빈 상태 -->
+      <div v-if="!isLoading && filteredProjects.length === 0" class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+        </div>
+        <p class="empty-title">
+          {{ searchQuery ? "No projects match your search" : "No projects yet" }}
+        </p>
+        <p class="empty-sub">
+          {{
+            searchQuery
+              ? "Try a different keyword"
+              : "Create your first project to get started"
+          }}
+        </p>
+        <button v-if="!searchQuery" class="btn-new" @click="showCreateModal = true">
+          <span class="btn-icon">+</span> New project
+        </button>
+      </div>
     </main>
 
     <ProjectFormModal
@@ -141,41 +114,47 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { useRouter } from "vue-router";
 import { type Project } from "../api/dtmsApi";
 import ProjectFormModal from "../components/ProjectFormModal.vue";
 import AppHeader from "../components/AppHeader.vue";
 
 const router = useRouter();
-const route = useRoute(); // 현재 라우트 정보
 
 const projects = ref<Project[]>([]);
 const showCreateModal = ref(false);
-
 const isLoading = ref(true);
 const sortOption = ref<"recent" | "name">("recent");
+const searchQuery = ref("");
 
-/** 정렬된 프로젝트 리스트 */
-const sortedProjects = computed(() => {
-  const list = [...projects.value];
+/** 검색 + 정렬 통합 computed */
+const filteredProjects = computed(() => {
+  let list = [...projects.value];
 
-  if (sortOption.value === "name") {
-    return list.sort((a, b) => a.name.localeCompare(b.name));
+  const q = searchQuery.value.trim().toLowerCase();
+  if (q) {
+    list = list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.description ?? "").toLowerCase().includes(q) ||
+        p.dbConnection.databaseName.toLowerCase().includes(q),
+    );
   }
 
-  // 최근 수정순: updatedAt 내림차순
-  return list.sort((a, b) => {
-    const da = new Date(a.updatedAt);
-    const db = new Date(b.updatedAt);
-    return db.getTime() - da.getTime();
-  });
+  if (sortOption.value === "name") {
+    list.sort((a, b) => a.name.localeCompare(b.name));
+  } else {
+    list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }
+
+  return list;
 });
 
 const loadProjects = async () => {
   try {
     isLoading.value = true;
 
-    // TODO: 나중에 실제 API 호출로 변경
+    // TODO: 실제 API 연동
     projects.value = [
       {
         id: 1,
@@ -240,29 +219,19 @@ const onCreated = async () => {
   await loadProjects();
 };
 
-/** 네비게이션용 메서드들 (현재는 AppHeader에서 사용) */
-const goProjects = () => router.push({ name: "projectList" });
-const goWorkspaces = () => router.push({ name: "workspaceList" });
-const goDocs = () => router.push({ name: "docs" });
-const goSettings = () => router.push({ name: "settings" });
-
-/** 날짜 포맷: "2025-11-30" -> "2025.11.30" */
+/** "2025-11-30" → "Nov 30, 2025" */
 const formatDate = (value: string) => {
   if (!value) return "-";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}.${m}.${day}`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 
 onMounted(loadProjects);
 </script>
 
 <style scoped>
-/* 페이지 배경 & 기본 타이포 */
+/* ── 기본 ───────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
   background: radial-gradient(circle at top, #e0ebff 0, #f5f7fb 38%, #f5f7fb 100%);
@@ -272,426 +241,386 @@ onMounted(loadProjects);
 }
 
 .page-main {
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 24px 40px;
+  padding: 32px 24px 60px;
 }
 
-/* 히어로 */
-.page-hero {
+/* ── 페이지 헤더 ────────────────────────────────────────── */
+.page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  margin-bottom: 18px;
+  align-items: center;
+  margin-bottom: 24px;
 }
 
-.hero-left {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #0f172a;
 }
 
-.hero-badge {
+/* ── 버튼 ───────────────────────────────────────────────── */
+.btn-new {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 3px 10px;
-  font-size: 0.72rem;
-  border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.hero-title {
-  font-size: 1.5rem;
-  margin: 0;
-  letter-spacing: -0.03em;
-}
-
-.hero-subtitle {
-  margin: 0;
-  font-size: 0.86rem;
-  color: #6b7280;
-  max-width: 480px;
-  line-height: 1.6;
-}
-
-.hero-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 6px;
-}
-
-.hero-right-caption {
-  margin: 0;
-  font-size: 0.76rem;
-  color: #9ca3af;
-}
-
-/* 버튼 */
-.primary-btn {
-  border-radius: 999px;
   border: 1px solid #2563eb;
+  border-radius: 999px;
   padding: 8px 18px;
   font-size: 0.84rem;
   font-weight: 600;
   background: #2563eb;
   color: #f9fafb;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
-  transition: background 0.12s ease, box-shadow 0.12s ease,
-    transform 0.06s ease;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.3);
+  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
 }
 
-.primary-btn:hover {
+.btn-new:hover {
   background: #1d4ed8;
-  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.42);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.4);
   transform: translateY(-1px);
 }
 
-.primary-btn:active {
+.btn-new:active {
   transform: translateY(0);
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
 }
 
-/* 메타 영역 */
-.page-meta {
+.btn-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* ── 필터 바 ────────────────────────────────────────────── */
+.filter-bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  font-size: 0.8rem;
-  color: #6b7280;
+  gap: 12px;
+  margin-bottom: 28px;
 }
 
-.meta-left {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+.search-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 360px;
 }
 
-.meta-label {
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 12px 8px 34px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.84rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.12s ease;
+}
+
+.search-input::placeholder {
   color: #9ca3af;
 }
 
-.meta-value {
+.search-input:focus {
+  border-color: #2563eb;
+}
+
+.sort-select {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.84rem;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.sort-select:focus {
+  border-color: #2563eb;
+}
+
+/* ── 로딩 ───────────────────────────────────────────────── */
+.loading-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 80px 0;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid #e5e7eb;
+  border-top-color: #2563eb;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #6b7280;
+}
+
+/* ── 그리드 ─────────────────────────────────────────────── */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+/* ── 프로젝트 카드 ──────────────────────────────────────── */
+.project-card {
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
+}
+
+.project-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+}
+
+.project-card:active {
+  transform: translateY(0);
+}
+
+/* card-header */
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+}
+
+.db-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.db-mysql {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.db-pg {
+  background: rgba(129, 140, 248, 0.15);
+  color: #818cf8;
+  border: 1px solid rgba(129, 140, 248, 0.3);
+}
+
+/* card-body */
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+
+.card-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.avatar-mysql {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+
+.avatar-pg {
+  background: rgba(129, 140, 248, 0.15);
+  color: #818cf8;
+}
+
+.card-name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111827;
+}
+
+.card-db {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #2563eb;
+  font-family: "Fira Code", "Cascadia Code", monospace;
+}
+
+.card-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+  line-height: 1.5;
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* card-footer */
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid #f3f4f6;
+  font-size: 0.74rem;
+}
+
+.footer-host {
+  font-family: "Fira Code", "Cascadia Code", monospace;
+  color: #9ca3af;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer-date {
+  color: #9ca3af;
+}
+
+/* ── 새 프로젝트 카드 (dashed) ──────────────────────────── */
+.card-new {
+  background: transparent;
+  border: 2px dashed #d1d5db;
+  border-radius: 10px;
+  padding: 18px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 140px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+  color: #9ca3af;
+}
+
+.card-new:hover {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.04);
+  color: #2563eb;
+}
+
+.card-new-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.card-new-label {
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+/* ── 빈 상태 ────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 80px 0 40px;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  color: #4b5563;
+  margin-bottom: 4px;
+}
+
+.empty-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 600;
   color: #111827;
 }
 
-.meta-right {
-  display: flex;
-  align-items: center;
-}
-
-.meta-sort-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
+.empty-sub {
+  margin: 0;
+  font-size: 0.84rem;
   color: #6b7280;
 }
 
-.meta-select {
-  border-radius: 999px;
-  border: 1px solid #d1d5db;
-  padding: 4px 12px;
-  font-size: 0.78rem;
-  background: #ffffff;
-  outline: none;
-}
-
-/* 섹션 */
-.project-section {
-  margin-top: 4px;
-}
-
-/* 로딩 상태 */
-.loading-state {
-  text-align: center;
-  padding: 48px 16px 40px;
-  color: #6b7280;
-}
-
-.loading-dot-row {
-  display: inline-flex;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.loading-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #9ca3af;
-  animation: loading-bounce 0.9s infinite ease-in-out;
-}
-
-.loading-dot:nth-child(2) {
-  animation-delay: 0.12s;
-}
-.loading-dot:nth-child(3) {
-  animation-delay: 0.24s;
-}
-
-@keyframes loading-bounce {
-  0%,
-  80%,
-  100% {
-    transform: scale(0.8);
-    opacity: 0.6;
-  }
-  40% {
-    transform: scale(1);
-    opacity: 1;
+/* ── 반응형 ─────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .project-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
-.loading-title {
-  font-size: 0.9rem;
-  margin-bottom: 4px;
-}
-
-.loading-sub {
-  font-size: 0.8rem;
-  color: #9ca3af;
-}
-
-/* 리스트 */
-.project-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* 각 프로젝트 카드 */
-.project-row {
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: #ffffff;
-  display: flex;
-  justify-content: space-between;
-  align-items: stretch;
-  gap: 16px;
-  cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease,
-    box-shadow 0.12s ease, transform 0.06s ease;
-}
-
-.project-row:hover {
-  border-color: #c7d2fe;
-  background: #f9fafb;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-  transform: translateY(-1px);
-}
-
-.project-row:active {
-  transform: translateY(0);
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
-}
-
-.row-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.row-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.row-title {
-  margin: 0;
-  font-size: 0.96rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.row-desc {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #6b7280;
-}
-
-/* 태그 */
-.row-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.tag-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
-.tag-chip.strong {
-  background: #e0ebff;
-  color: #1d4ed8;
-}
-
-.tag-chip.subtle {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-.db-name {
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 오른쪽 메타 + 화살표 */
-.row-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.row-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: #6b7280;
-  min-width: 140px;
-}
-
-.meta-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.meta-block .meta-label {
-  font-size: 0.72rem;
-  color: #9ca3af;
-}
-
-.meta-block .meta-value {
-  font-size: 0.78rem;
-  color: #4b5563;
-}
-
-.meta-block .meta-value.subtle {
-  color: #9ca3af;
-}
-
-.row-chevron {
-  font-size: 1.1rem;
-  color: #cbd5f5;
-  align-self: center;
-}
-
-/* pill */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
-.pill-id {
-  background: #f3f4f6;
-  color: #6b7280;
-}
-
-/* 빈 상태 */
-.empty-state {
-  text-align: center;
-  padding: 64px 16px 40px;
-}
-
-.empty-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  margin: 0 auto 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #2563eb;
-  background: #e0ebff;
-}
-
-.empty-state h3 {
-  font-size: 1.02rem;
-  margin-bottom: 8px;
-}
-
-.empty-state p {
-  font-size: 0.86rem;
-  color: #6b7280;
-  margin-bottom: 16px;
-}
-
-.empty-hint {
-  margin-top: 8px;
-  font-size: 0.76rem;
-  color: #9ca3af;
-}
-
-.hint-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f3f4f6;
-  margin-left: 4px;
-}
-
-/* 반응형 */
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .page-main {
     padding-inline: 16px;
   }
 
-  .page-hero {
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-bar {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: stretch;
   }
 
-  .hero-right {
-    align-items: flex-start;
-  }
-
-  .project-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .row-right {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .row-meta {
-    align-items: flex-start;
-    min-width: auto;
-  }
-
-  .row-chevron {
-    font-size: 1.3rem;
+  .search-wrap {
+    max-width: 100%;
   }
 }
 </style>
