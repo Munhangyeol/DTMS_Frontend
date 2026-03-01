@@ -1,6 +1,7 @@
 // src/router/index.ts
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import LoginView from "../views/LoginView.vue";
+import SignupView from "../views/SignupView.vue";
 import ProjectListView from "../views/ProjectListView.vue";
 import ProjectDetailView from "../views/ProjectDetailView.vue";
 
@@ -8,15 +9,28 @@ import ProjectDetailView from "../views/ProjectDetailView.vue";
 import WorkspaceListView from "../views/WorkspaceListView.vue";
 import DocsView from "../views/DocsView.vue";
 import SettingsView from "../views/SettingsView.vue";
+import IntroView from "../views/IntroView.vue";
 
 import { getCurrentUser } from "@/auth";
 
 const routes: RouteRecordRaw[] = [
   {
+    path: "/intro",
+    name: "intro",
+    component: IntroView,
+    meta: { public: true },
+  },
+  {
     path: "/login",
     name: "login",
     component: LoginView,
-    meta: { public: true }, // 로그인 없이 접근 가능
+    meta: { public: true },
+  },
+  {
+    path: "/signup",
+    name: "signup",
+    component: SignupView,
+    meta: { public: true },
   },
   {
     // 루트로 들어오면 /projects로 보내기

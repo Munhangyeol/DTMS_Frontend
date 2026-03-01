@@ -4,112 +4,100 @@
     <AppHeader />
 
     <main class="page-main">
-      <section class="page-hero">
-        <div class="hero-left">
-          <div class="hero-badge">DOCS</div>
-          <h1 class="hero-title">DB 스키마와 마이그레이션을 위한 팀 플레이북</h1>
-          <p class="hero-subtitle">
-            프로젝트 온보딩부터 환경별 스키마 관리, 마이그레이션 전략까지
-            DTMS 사용 가이드를 문서로 정리했습니다.
-          </p>
-        </div>
+      <div class="page-header">
+        <h1 class="page-title">Docs</h1>
+      </div>
 
-        <div class="hero-right">
-          <button class="primary-btn" @click="filterTag = 'all'">
-            전체 문서 보기
-          </button>
-        </div>
-      </section>
+      <div class="docs-layout">
 
-      <section class="page-meta">
-        <div class="meta-left">
-          <span class="meta-label">문서 필터</span>
-          <div class="chip-row">
-            <button
+        <!-- ── 사이드바 ── -->
+        <nav class="settings-nav">
+          <ul class="nav-list">
+            <li
               v-for="tag in tags"
               :key="tag.value"
-              class="chip-filter"
-              :class="{ 'is-active': filterTag === tag.value }"
+              class="nav-item"
+              :class="{ active: filterTag === tag.value }"
               @click="filterTag = tag.value as any"
             >
-              {{ tag.label }}
-            </button>
+              <span class="nav-icon" v-html="tag.icon" />
+              <span class="nav-label">{{ tag.label }}</span>
+              <span class="nav-count" :class="{ active: filterTag === tag.value }">
+                {{ countByTag(tag.value) }}
+              </span>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- ── 콘텐츠 영역 ── -->
+        <div class="docs-content">
+
+          <!-- 상단: 제목 + 검색 -->
+          <div class="content-header">
+            <h2 class="content-title">{{ currentTagLabel }}</h2>
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none">
+                <circle cx="8.5" cy="8.5" r="5.5" stroke="#6b7280" stroke-width="1.5" />
+                <path d="M13 13l3.5 3.5" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <input
+                v-model="searchQuery"
+                class="search-input"
+                type="text"
+                placeholder="Search docs..."
+              />
+            </div>
           </div>
-        </div>
-        <div class="meta-right meta-right-docs">
-          <input
-            v-model="search"
-            class="search-input"
-            placeholder="문서 제목, 키워드 검색"
-          />
-        </div>
-      </section>
 
-      <!-- ✅ 문서 리스트 영역 -->
-      <section class="docs-section">
-        <!-- 로딩 상태 -->
-        <div v-if="isLoading" class="loading-state">
-          <div class="loading-spinner"></div>
-          <p class="loading-title">문서를 불러오는 중입니다</p>
-          <p class="loading-sub">
-            실제 API 연동 후에는 이 구간에서 최신 DTMS 가이드를 가져옵니다.
-          </p>
-        </div>
+          <!-- 로딩 -->
+          <div v-if="isLoading" class="loading-wrap">
+            <div class="spinner" />
+            <p class="loading-text">Loading docs...</p>
+          </div>
 
-        <!-- 로딩 완료 후 -->
-        <template v-else>
-          <div v-if="filteredDocs.length" class="docs-grid">
+          <!-- 문서 그리드 -->
+          <div v-else-if="filteredDocs.length" class="docs-grid">
             <article
               v-for="doc in filteredDocs"
               :key="doc.id"
               class="doc-card"
+              :data-tag="doc.tag"
             >
-              <div class="doc-card-header">
-                <span class="doc-tag">{{ doc.category }}</span>
-                <span class="doc-badge" v-if="doc.isNew">NEW</span>
+              <div class="card-header">
+                <span class="cat-tag" :data-tag="doc.tag">{{ doc.category }}</span>
+                <span v-if="doc.isNew" class="new-badge">NEW</span>
               </div>
-
-              <h2 class="doc-title">{{ doc.title }}</h2>
-              <p class="doc-desc">{{ doc.description }}</p>
-
-              <div class="doc-meta-row">
-                <span class="doc-meta">
-                  예상 읽기 시간 {{ doc.readMinutes }}분
-                </span>
-                <span class="doc-meta">
-                  마지막 수정 {{ formatDate(doc.updatedAt) }}
-                </span>
+              <div class="card-body">
+                <h2 class="card-title">{{ doc.title }}</h2>
+                <p class="card-desc">{{ doc.description }}</p>
               </div>
-
-              <div class="doc-footer">
-                <button class="doc-link-btn" type="button">
-                  자세히 보기
-                </button>
+              <div class="card-footer">
+                <span class="footer-meta">{{ doc.readMinutes }} min read</span>
+                <span class="footer-meta">Updated {{ formatDate(doc.updatedAt) }}</span>
               </div>
             </article>
           </div>
 
           <!-- 빈 상태 -->
-          <div v-else class="empty-state docs-empty">
-            <div class="empty-icon">📚</div>
-            <h3>조건에 맞는 문서가 없습니다.</h3>
-            <p>
-              필터를 조정하거나 검색어를 변경해 보세요.<br />
-              팀에서 자주 사용하는 가이드를 먼저 정리해 두면 온보딩이 훨씬 쉬워집니다.
-            </p>
+          <div v-else class="empty-state">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+              </svg>
+            </div>
+            <p class="empty-title">No docs found</p>
+            <p class="empty-sub">Try a different keyword or category</p>
           </div>
-        </template>
-      </section>
+
+        </div>
+      </div>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
 import AppHeader from "../components/AppHeader.vue";
-
-const router = useRouter();
 
 interface DocItem {
   id: number;
@@ -123,26 +111,67 @@ interface DocItem {
 }
 
 const docs = ref<DocItem[]>([]);
-const search = ref("");
+const searchQuery = ref("");
 const filterTag = ref<"all" | DocItem["tag"]>("all");
 const isLoading = ref(true);
 
-const tags: { value: "all" | DocItem["tag"]; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "getting-started", label: "시작하기" },
-  { value: "migration", label: "마이그레이션" },
-  { value: "guideline", label: "운영 가이드" },
-  { value: "security", label: "보안/권한" },
+const tags: { value: "all" | DocItem["tag"]; label: string; icon: string }[] = [
+  {
+    value: "all",
+    label: "All Docs",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>`,
+  },
+  {
+    value: "getting-started",
+    label: "시작하기",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l1.5 3 3.5.5-2.5 2.5.5 3.5L8 10l-3 1.5.5-3.5L3 5.5 6.5 5 8 2z"/></svg>`,
+  },
+  {
+    value: "migration",
+    label: "마이그레이션",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h12M10 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  },
+  {
+    value: "guideline",
+    label: "운영 가이드",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/><path d="M5.5 6h5M5.5 9h3" stroke-linecap="round"/></svg>`,
+  },
+  {
+    value: "security",
+    label: "보안/권한",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2L3 4.5v4C3 11.5 5.5 14 8 14s5-2.5 5-5.5v-4L8 2z"/></svg>`,
+  },
 ];
+
+const currentTagLabel = computed(
+  () => tags.find((t) => t.value === filterTag.value)?.label ?? "All Docs"
+);
+
+const countByTag = (tagValue: string) => {
+  if (tagValue === "all") return docs.value.length;
+  return docs.value.filter((d) => d.tag === tagValue).length;
+};
+
+const filteredDocs = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return docs.value.filter((doc) => {
+    const byTag = filterTag.value === "all" || doc.tag === filterTag.value;
+    const byKeyword =
+      !q ||
+      doc.title.toLowerCase().includes(q) ||
+      doc.description.toLowerCase().includes(q);
+    return byTag && byKeyword;
+  });
+});
 
 const loadDocs = () => {
   isLoading.value = true;
 
-  // TODO: 실제 API 연동으로 교체
+  // TODO: 실제 API 연동
   docs.value = [
     {
       id: 1,
-      title: "DTMS 빠른 시작: 첫 프로젝트 & 워크스페이스 생성",
+      title: "MOEUM 빠른 시작: 첫 프로젝트 & 워크스페이스 생성",
       description:
         "신규 팀원이 10분 안에 프로젝트를 생성하고 DB 스키마를 등록할 수 있도록 돕는 온보딩 가이드입니다.",
       category: "시작하기",
@@ -186,340 +215,389 @@ const loadDocs = () => {
   isLoading.value = false;
 };
 
-const filteredDocs = computed(() => {
-  const keyword = search.value.trim().toLowerCase();
-  return docs.value.filter((doc) => {
-    const byTag = filterTag.value === "all" || doc.tag === filterTag.value;
-    const byKeyword =
-      !keyword ||
-      doc.title.toLowerCase().includes(keyword) ||
-      doc.description.toLowerCase().includes(keyword);
-    return byTag && byKeyword;
-  });
-});
-
-/** ✅ 날짜 포맷: "2025-11-30" -> "2025.11.30" */
 const formatDate = (value: string) => {
   if (!value) return "-";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}.${m}.${day}`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
-
-// (필요하면 사용할 네비게이션 헬퍼들)
-const goProjects = () => router.push({ name: "projectList" });
-const goWorkspaces = () => router.push({ name: "workspaceList" });
-const goSettings = () => router.push({ name: "settings" });
 
 onMounted(loadDocs);
 </script>
 
 <style scoped>
+/* ── 기본 ───────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
-  background: radial-gradient(circle at top, #e5edff 0, #f9fafb 45%, #f9fafb 100%);
+  background: #ffffff;
   color: #0f172a;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
 }
 
 .page-main {
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 24px 40px;
+  padding: 32px 24px 60px;
 }
 
-/* ===== 히어로 영역 ===== */
-.page-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 18px;
+/* ── 페이지 헤더 ────────────────────────────────────────── */
+.page-header {
+  margin-bottom: 28px;
 }
 
-.hero-left {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 10px;
-  font-size: 0.72rem;
-  border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.hero-title {
+.page-title {
+  margin: 0;
   font-size: 1.5rem;
-  margin: 0;
+  font-weight: 600;
   letter-spacing: -0.03em;
+  color: #0f172a;
 }
 
-.hero-subtitle {
-  margin: 0;
-  font-size: 0.86rem;
-  color: #6b7280;
-  max-width: 520px;
-  line-height: 1.6;
-}
-
-.hero-right {
-  display: flex;
-  align-items: center;
-}
-
-.primary-btn {
-  border-radius: 999px;
-  border: 1px solid #1d4ed8;
-  padding: 8px 18px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  background: #1d4ed8;
-  color: #f9fafb;
-  cursor: pointer;
-  box-shadow: 0 8px 15px rgba(37, 99, 235, 0.25);
-}
-
-.primary-btn:hover {
-  background: #1e40af;
-}
-
-/* ===== 메타 영역 ===== */
-.page-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 16px;
-  font-size: 0.8rem;
-  color: #6b7280;
-}
-
-.meta-left {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.meta-label {
-  color: #9ca3af;
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip-filter {
-  border-radius: 999px;
-  border: 1px solid #e5e7eb;
-  padding: 4px 10px;
-  font-size: 0.78rem;
-  background: #ffffff;
-  cursor: pointer;
-  color: #4b5563;
-}
-
-.chip-filter.is-active {
-  background: #e5edff;
-  border-color: #c7d2fe;
-  color: #1d4ed8;
-  font-weight: 500;
-}
-
-.meta-right-docs {
-  display: flex;
-  align-items: center;
-}
-
-.search-input {
-  border-radius: 999px;
-  border: 1px solid #d1d5db;
-  padding: 6px 12px;
-  font-size: 0.78rem;
-  background: #ffffff;
-  min-width: 220px;
-}
-
-/* ===== 로딩 상태 ===== */
-.docs-section {
-  margin-top: 8px;
-}
-
-.loading-state {
-  text-align: center;
-  padding: 60px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: #6b7280;
-}
-
-.loading-spinner {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 3px solid #e5edff;
-  border-top-color: #1d4ed8;
-  animation: spin 0.8s linear infinite;
-  margin-bottom: 4px;
-}
-
-.loading-title {
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: #374151;
-}
-
-.loading-sub {
-  font-size: 0.8rem;
-  color: #9ca3af;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ===== 문서 그리드 ===== */
-.docs-grid {
+/* ── 2단 레이아웃 ────────────────────────────────────────── */
+.docs-layout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 220px 1fr;
+  gap: 24px;
+  align-items: start;
 }
 
-.doc-card {
-  background: #ffffff;
-  border-radius: 14px;
-  border: 1px solid #e5e7eb;
-  padding: 14px 14px 12px;
+/* ── 사이드바 ───────────────────────────────────────────── */
+.settings-nav {
+  position: sticky;
+  top: 80px;
+}
+
+
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.04);
+  gap: 2px;
 }
 
-.doc-card-header {
+.nav-item {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-
-.doc-tag {
-  font-size: 0.72rem;
-  color: #4b5563;
-  background: #f3f4f6;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.doc-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #b91c1c;
-  background: #fee2e2;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.doc-title {
-  margin: 0;
-  font-size: 0.94rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.doc-desc {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #6b7280;
-  line-height: 1.6;
-}
-
-.doc-meta-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.74rem;
-  color: #9ca3af;
-}
-
-.doc-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.doc-link-btn {
-  border: none;
-  background: transparent;
-  font-size: 0.78rem;
-  color: #1d4ed8;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border-left: 2px solid transparent;
   cursor: pointer;
-  padding: 0;
+  font-size: 0.84rem;
+  color: #4b5563;
+  transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+  user-select: none;
 }
 
-/* 빈 상태 */
-.empty-state {
-  text-align: center;
-  padding: 60px 24px;
-  border-radius: 16px;
-  border: 1px dashed #e5e7eb;
-  background: #f9fafb;
-}
-
-.docs-empty {
-  margin-top: 8px;
-}
-
-.empty-icon {
-  font-size: 1.7rem;
-  margin-bottom: 8px;
-}
-
-.empty-state h3 {
-  font-size: 1.05rem;
-  margin-bottom: 6px;
+.nav-item:hover {
+  background: #f3f4f6;
   color: #111827;
 }
 
-.empty-state p {
-  font-size: 0.86rem;
-  color: #6b7280;
-  margin-bottom: 18px;
-  line-height: 1.6;
+.nav-item.active {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 600;
+  border-left-color: #2563eb;
 }
 
-/* 반응형 */
+.nav-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-icon :deep(svg) {
+  width: 100%;
+  height: 100%;
+}
+
+.nav-label {
+  flex: 1;
+}
+
+.nav-count {
+  font-size: 0.72rem;
+  color: #9ca3af;
+  background: #f3f4f6;
+  padding: 1px 6px;
+  border-radius: 999px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.nav-count.active {
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+/* ── 콘텐츠 영역 ─────────────────────────────────────────── */
+.docs-content {
+  min-width: 0;
+}
+
+/* ── 콘텐츠 헤더 ────────────────────────────────────────── */
+.content-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.content-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.search-wrap {
+  position: relative;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.search-input {
+  padding: 7px 12px 7px 32px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.82rem;
+  outline: none;
+  width: 220px;
+  transition: border-color 0.12s ease;
+}
+
+.search-input::placeholder {
+  color: #9ca3af;
+}
+
+.search-input:focus {
+  border-color: #2563eb;
+}
+
+/* ── 로딩 ───────────────────────────────────────────────── */
+.loading-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 80px 0;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #e5e7eb;
+  border-top-color: #2563eb;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #6b7280;
+}
+
+/* ── 문서 그리드 ────────────────────────────────────────── */
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+/* ── 문서 카드 ──────────────────────────────────────────── */
+.doc-card {
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
+  border-left-width: 3px;
+}
+
+.doc-card:hover {
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+}
+
+.doc-card:active {
+  transform: translateY(0);
+}
+
+.doc-card[data-tag="getting-started"] { border-left-color: #16a34a; }
+.doc-card[data-tag="migration"]       { border-left-color: #d97706; }
+.doc-card[data-tag="guideline"]       { border-left-color: #2563eb; }
+.doc-card[data-tag="security"]        { border-left-color: #dc2626; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cat-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.doc-card[data-tag="getting-started"] .cat-tag { background: rgba(22, 163, 74, 0.1);  color: #16a34a; }
+.doc-card[data-tag="migration"]       .cat-tag { background: rgba(217, 119, 6, 0.1);  color: #d97706; }
+.doc-card[data-tag="guideline"]       .cat-tag { background: rgba(37, 99, 235, 0.1);  color: #2563eb; }
+.doc-card[data-tag="security"]        .cat-tag { background: rgba(220, 38, 38, 0.1);  color: #dc2626; }
+
+.new-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: #fef9c3;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.card-body {
+  flex: 1;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111827;
+  line-height: 1.4;
+}
+
+.card-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #6b7280;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+  font-size: 0.72rem;
+  color: #9ca3af;
+}
+
+/* ── 빈 상태 ────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 80px 0;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 44px;
+  height: 44px;
+  color: #4b5563;
+  margin-bottom: 4px;
+}
+
+.empty-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.empty-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #6b7280;
+}
+
+/* ── 반응형 ─────────────────────────────────────────────── */
 @media (max-width: 768px) {
+  .docs-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-nav {
+    position: static;
+  }
+
+  .nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .nav-item {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .nav-count {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
   .page-main {
     padding-inline: 16px;
   }
 
-  .page-hero {
+  .docs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .content-header {
     flex-direction: column;
     align-items: flex-start;
+    gap: 12px;
   }
 
-  .page-meta {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .docs-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .search-input {
+    width: 100%;
   }
 }
 </style>

@@ -48,6 +48,37 @@
 
 ---
 
+### 회원가입
+
+- **URL**: `/api/auth/signup`
+- **Method**: `POST`
+- **Description**: 이름/이메일/비밀번호로 새 계정 생성
+- **Auth**: 불필요
+- **Request Body**:
+
+```json
+{
+  "name": "홍길동",
+  "email": "newuser@dtms.io",
+  "password": "Password123!"
+}
+```
+
+- **Response (성공)**:
+
+```json
+{
+  "success": true,
+  "message": "회원가입이 완료되었습니다."
+}
+```
+
+- **Error Codes**:
+  1. `400 MISSING_FIELD` — 필수 필드(`name`, `email`, `password`) 누락
+  2. `409 DUPLICATE_EMAIL` — 이미 사용 중인 이메일
+
+---
+
 ### 로그아웃
 
 - **URL**: `/api/auth/logout`

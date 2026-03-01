@@ -234,7 +234,7 @@ onMounted(loadProjects);
 /* ── 기본 ───────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
-  background: radial-gradient(circle at top, #e0ebff 0, #f5f7fb 38%, #f5f7fb 100%);
+  background: #ffffff;
   color: #0f172a;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
@@ -266,31 +266,29 @@ onMounted(loadProjects);
 .btn-new {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid #2563eb;
-  border-radius: 999px;
-  padding: 8px 18px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  background: #2563eb;
-  color: #f9fafb;
+  gap: 5px;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: #eff6ff;
+  color: #2563eb;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.3);
-  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.06s ease;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .btn-new:hover {
-  background: #1d4ed8;
-  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.4);
-  transform: translateY(-1px);
+  background: #dbeafe;
+  border-color: #93c5fd;
 }
 
 .btn-new:active {
-  transform: translateY(0);
+  background: #bfdbfe;
 }
 
 .btn-icon {
-  font-size: 1rem;
+  font-size: 0.9rem;
   line-height: 1;
 }
 

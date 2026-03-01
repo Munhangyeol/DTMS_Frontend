@@ -3,15 +3,20 @@
   <header class="app-header">
     <div class="app-header-inner">
       <div class="logo-area">
-        <div class="logo-mark">DT</div>
-        <div class="logo-text">
-          <div class="logo-title">DTMS</div>
-          <div class="logo-sub">Database Total Management System</div>
-        </div>
+        <img :src="logoSrc" class="logo-img" alt="MOEUM" />
+        <div class="logo-title">MOEUM</div>
       </div>
 
       <!-- 네비게이션 -->
       <nav class="nav-links">
+        <button
+          class="nav-link"
+          :class="{ 'is-active': route.name === 'intro' }"
+          type="button"
+          @click="goIntro"
+        >
+          소개
+        </button>
         <button
           class="nav-link"
           :class="{ 'is-active': route.name === 'projectList' }"
@@ -74,6 +79,7 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { getCurrentUser } from "@/auth";
 import { logout } from "@/api/dtmsApi";
+import logoSrc from "@/assets/moeum-logo.png";
 
 const router = useRouter();
 const route = useRoute();
@@ -111,6 +117,7 @@ const onClickOutside = (e: MouseEvent) => {
 onMounted(() => document.addEventListener("click", onClickOutside));
 onUnmounted(() => document.removeEventListener("click", onClickOutside));
 
+const goIntro = () => router.push({ name: "intro" });
 const goProjects = () => router.push({ name: "projectList" });
 const goWorkspaces = () => router.push({ name: "workspaceList" });
 const goDocs = () => router.push({ name: "docs" });
@@ -119,19 +126,18 @@ const goSettings = () => router.push({ name: "settings" });
 
 <style scoped>
 .app-header {
-  border-bottom: 1px solid rgba(148, 163, 184, 0.35);
-  backdrop-filter: blur(10px);
-  background: rgba(248, 250, 252, 0.9);
+  background: #ffffff;
 }
 
 .app-header-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 10px 24px;
+  padding: 10px 24px 10px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  position: relative;
 }
 
 .logo-area {
@@ -140,47 +146,35 @@ const goSettings = () => router.push({ name: "settings" });
   gap: 10px;
 }
 
-.logo-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #111827, #1f2937);
-  color: #e5e7eb;
-  font-size: 0.8rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.logo-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.logo-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .logo-title {
-  font-size: 0.9rem;
+  font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-}
-
-.logo-sub {
-  font-size: 0.72rem;
-  color: #9ca3af;
+  color: #3b82f6;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .nav-link {
   border: none;
   background: transparent;
-  padding: 6px 12px;
+  padding: 6px 0;
+  width: 88px;
+  text-align: center;
   font-size: 0.8rem;
   color: #6b7280;
   cursor: pointer;
@@ -204,6 +198,8 @@ const goSettings = () => router.push({ name: "settings" });
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
+  justify-content: flex-end;
 }
 
 .header-cta {

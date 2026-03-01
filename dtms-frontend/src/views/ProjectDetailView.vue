@@ -160,7 +160,7 @@ onMounted(loadProject);
 /* ── 기본 ───────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
-  background: radial-gradient(circle at top, #e0ebff 0, #f5f7fb 38%, #f5f7fb 100%);
+  background: #ffffff;
   color: #0f172a;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
@@ -268,14 +268,14 @@ onMounted(loadProject);
   background: #ffffff;
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 10px;
-  padding: 16px 18px;
-  min-width: 260px;
+  padding: 10px 14px;
+  min-width: 220px;
   flex-shrink: 0;
 }
 
 .meta-card-title {
-  margin: 0 0 10px;
-  font-size: 0.78rem;
+  margin: 0 0 6px;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #4b5563;
 }
@@ -287,9 +287,9 @@ onMounted(loadProject);
 .meta-row {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  font-size: 0.78rem;
-  padding: 4px 0;
+  gap: 12px;
+  font-size: 0.74rem;
+  padding: 3px 0;
   border-bottom: 1px solid #f3f4f6;
 }
 
@@ -306,7 +306,7 @@ onMounted(loadProject);
   color: #111827;
   text-align: right;
   font-family: "Fira Code", "Cascadia Code", monospace;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
 }
 
 .dd-accent {

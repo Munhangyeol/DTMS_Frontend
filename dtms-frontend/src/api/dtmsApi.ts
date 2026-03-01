@@ -85,6 +85,16 @@ export async function login(payload: LoginPayload): Promise<void> {
   saveSession(accessToken, refreshToken, user);
 }
 
+export interface SignupPayload {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export async function signup(payload: SignupPayload): Promise<void> {
+  await api.post('/auth/signup', payload);
+}
+
 export async function logout(): Promise<void> {
   try {
     await api.post('/auth/logout');
