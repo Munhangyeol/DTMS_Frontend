@@ -110,7 +110,7 @@ const onSubmit = async () => {
     if (redirect) {
       router.push(redirect);
     } else {
-      router.push({ name: 'projectList' });
+      router.push({ name: 'intro' });
     }
   } catch (err: unknown) {
     const status = (err as { response?: { status?: number } })?.response?.status;
