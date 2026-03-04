@@ -132,6 +132,55 @@
 
 ---
 
+### 카카오 로그인 시작
+
+- **URL**: `/api/auth/oauth2/kakao`
+- **Method**: `GET`
+- **Description**: 카카오 OAuth 2.0 인증 페이지로 리다이렉트. 브라우저에서 직접 호출
+- **Auth**: 불필요
+- **Request Body**: 없음
+
+- **동작**: 서버가 카카오 로그인 페이지(`https://kauth.kakao.com/oauth/authorize?...`)로 HTTP 302 리다이렉트
+
+---
+
+### 구글 로그인 시작
+
+- **URL**: `/api/auth/oauth2/google`
+- **Method**: `GET`
+- **Description**: 구글 OAuth 2.0 인증 페이지로 리다이렉트. 브라우저에서 직접 호출
+- **Auth**: 불필요
+- **Request Body**: 없음
+
+- **동작**: 서버가 구글 로그인 페이지(`https://accounts.google.com/o/oauth2/auth?...`)로 HTTP 302 리다이렉트
+
+---
+
+### OAuth 콜백 (서버 → 프론트엔드)
+
+- **URL**: `/api/auth/oauth2/callback` *(백엔드 내부 처리 — 프론트에서 직접 호출 안 함)*
+- **Description**: 카카오/구글이 인증 코드를 백엔드로 전달 → 백엔드가 JWT 발급 후 프론트엔드 콜백 URL로 리다이렉트
+
+- **최종 리다이렉트 (성공)**:
+
+```
+http://localhost:5173/auth/callback
+  ?accessToken=eyJhbGci...
+  &refreshToken=eyJhbGci...
+  &userId=550e8400-...
+  &email=user@kakao.com
+  &name=홍길동
+  &role=USER
+```
+
+- **최종 리다이렉트 (실패)**:
+
+```
+http://localhost:5173/auth/callback?error=oauth_failed
+```
+
+---
+
 ## 도메인: Workspace (워크스페이스)
 
 ### 워크스페이스 목록 조회

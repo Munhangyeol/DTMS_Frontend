@@ -7,7 +7,7 @@
       <!-- 페이지 헤더 -->
       <div class="page-header">
         <h1 class="page-title">All workspaces</h1>
-        <button class="btn-new" @click="showCreateModal = true">
+        <button class="btn-new" @click="openCreateModal">
           <span class="btn-icon">+</span> New workspace
         </button>
       </div>
@@ -28,190 +28,175 @@
         </div>
         <select class="sort-select" v-model="filterEnv">
           <option value="all">All environments</option>
-          <option value="prod">Production</option>
-          <option value="stage">Staging</option>
-          <option value="dev">Development</option>
+          <option value="PRODUCTION">Production</option>
+          <option value="STAGING">Staging</option>
+          <option value="DEVELOPMENT">Development</option>
         </select>
       </div>
 
+      <!-- 에러 -->
+      <div v-if="store.error" class="error-banner">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+        </svg>
+        {{ store.error }}
+        <button class="error-retry" @click="store.loadWorkspaces()">다시 시도</button>
+      </div>
+
       <!-- 로딩 -->
-      <div v-if="isLoading" class="loading-wrap">
+      <div v-else-if="store.isLoading" class="loading-wrap">
         <div class="spinner" />
         <p class="loading-text">Loading workspaces...</p>
       </div>
 
       <!-- 그리드 -->
-      <div v-else class="workspace-grid">
-        <!-- 워크스페이스 카드 -->
-        <article
-          v-for="w in filteredWorkspaces"
-          :key="w.id"
-          class="ws-card"
-        >
-          <div class="card-header">
-            <span class="status-dot" />
-            <span class="env-tag" :data-env="w.env">{{ envLabel(w.env) }}</span>
-          </div>
-
-          <div class="card-body">
-            <div class="card-avatar" :data-env="w.env">
-              {{ w.name.charAt(0).toUpperCase() }}
+      <template v-else>
+        <div class="workspace-grid">
+          <article
+            v-for="w in filteredWorkspaces"
+            :key="w.workspaceId"
+            class="ws-card"
+            @click="store.selectWorkspace(w.workspaceId)"
+          >
+            <div class="card-header">
+              <span class="status-dot" />
+              <span class="env-tag" :data-env="envKey(w.environment)">{{ envLabel(w.environment) }}</span>
             </div>
-            <h2 class="card-name">{{ w.name }}</h2>
-            <p class="card-db">{{ w.defaultDbType }}</p>
-            <p class="card-desc">{{ w.description || "No description" }}</p>
-          </div>
 
-          <div class="card-footer">
-            <span class="footer-stats">
-              {{ w.projectCount }} projects · {{ w.memberCount }} members
-            </span>
-            <span class="footer-date">{{ formatDate(w.lastActivityAt) }}</span>
-          </div>
-        </article>
+            <div class="card-body">
+              <div class="card-avatar" :data-env="envKey(w.environment)">
+                {{ w.name.charAt(0).toUpperCase() }}
+              </div>
+              <h2 class="card-name">{{ w.name }}</h2>
+              <p class="card-policy" :data-policy="w.approvalPolicy">
+                {{ w.approvalPolicy === 'MANUAL' ? '수동 승인' : '자동 승인' }}
+              </p>
+              <p class="card-desc">{{ w.description || 'No description' }}</p>
+            </div>
 
-        <!-- 새 워크스페이스 카드 (dashed) -->
-        <button class="card-new" @click="showCreateModal = true">
-          <span class="card-new-icon">+</span>
-          <span class="card-new-label">New workspace</span>
-        </button>
-      </div>
+            <div class="card-footer">
+              <span class="footer-stats">
+                {{ w.projectCount }} projects · {{ w.memberCount }} members
+              </span>
+              <span class="footer-date">{{ formatDate(w.lastActivityAt) }}</span>
+            </div>
+          </article>
 
-      <!-- 빈 상태 -->
-      <div v-if="!isLoading && filteredWorkspaces.length === 0" class="empty-state">
-        <div class="empty-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-            <path d="M3 7l9 6 9-6" />
-          </svg>
+          <!-- 새 워크스페이스 카드 (dashed) -->
+          <button class="card-new" @click="openCreateModal">
+            <span class="card-new-icon">+</span>
+            <span class="card-new-label">New workspace</span>
+          </button>
         </div>
-        <p class="empty-title">
-          {{ searchQuery ? "No workspaces match your search" : "No workspaces yet" }}
-        </p>
-        <p class="empty-sub">
-          {{ searchQuery ? "Try a different keyword" : "Create your first workspace to get started" }}
-        </p>
-        <button v-if="!searchQuery" class="btn-new" @click="showCreateModal = true">
-          <span class="btn-icon">+</span> New workspace
-        </button>
-      </div>
+
+        <!-- 빈 상태 -->
+        <div v-if="filteredWorkspaces.length === 0" class="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+              <path d="M3 7l9 6 9-6" />
+            </svg>
+          </div>
+          <p class="empty-title">
+            {{ searchQuery ? 'No workspaces match your search' : 'No workspaces yet' }}
+          </p>
+          <p class="empty-sub">
+            {{ searchQuery ? 'Try a different keyword' : 'Create your first workspace to get started' }}
+          </p>
+          <button v-if="!searchQuery" class="btn-new" @click="openCreateModal">
+            <span class="btn-icon">+</span> New workspace
+          </button>
+        </div>
+      </template>
     </main>
 
-    <!-- 임시 모달 -->
-    <div
+    <!-- 워크스페이스 생성 모달 -->
+    <WorkspaceFormModal
       v-if="showCreateModal"
-      class="modal-backdrop"
-      @click.self="showCreateModal = false"
-    >
-      <div class="modal">
-        <h3 class="modal-title">새 워크스페이스</h3>
-        <p class="modal-desc">실제 생성 기능은 API 연동 시 구현됩니다.</p>
-        <button class="btn-new" @click="showCreateModal = false">닫기</button>
-      </div>
-    </div>
+      @close="showCreateModal = false"
+      @saved="handleCreate"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import AppHeader from "../components/AppHeader.vue";
+import { computed, onMounted, ref } from 'vue';
+import AppHeader from '../components/AppHeader.vue';
+import WorkspaceFormModal from '../components/WorkspaceFormModal.vue';
+import { useWorkspaceStore } from '@/stores/workspace';
+import type { Workspace, WorkspaceEnvironment, CreateWorkspacePayload } from '@/api/dtmsApi';
 
-type WorkspaceEnv = "prod" | "stage" | "dev";
+const store = useWorkspaceStore();
 
-interface Workspace {
-  id: number;
-  name: string;
-  description?: string;
-  env: WorkspaceEnv;
-  projectCount: number;
-  memberCount: number;
-  defaultDbType: "MYSQL" | "POSTGRES" | "MSSQL" | "ORACLE";
-  requireApproval: boolean;
-  lastActivityAt: string;
-}
+type EnvFilter = 'all' | WorkspaceEnvironment;
 
-const workspaces = ref<Workspace[]>([]);
-const filterEnv = ref<"all" | WorkspaceEnv>("all");
-const searchQuery = ref("");
+const filterEnv = ref<EnvFilter>('all');
+const searchQuery = ref('');
 const showCreateModal = ref(false);
-const isLoading = ref(true);
-
-const loadWorkspaces = () => {
-  isLoading.value = true;
-
-  // TODO: 실제 API 연동
-  workspaces.value = [
-    {
-      id: 1,
-      name: "Platform / 공통 인프라",
-      description: "공통 계정/인증, 로그, 모니터링을 담당하는 플랫폼팀 워크스페이스",
-      env: "prod",
-      projectCount: 5,
-      memberCount: 8,
-      defaultDbType: "MYSQL",
-      requireApproval: true,
-      lastActivityAt: "2025-11-30",
-    },
-    {
-      id: 2,
-      name: "커머스 스쿼드",
-      description: "상품, 주문, 결제 도메인 프로젝트가 묶인 워크스페이스",
-      env: "stage",
-      projectCount: 7,
-      memberCount: 12,
-      defaultDbType: "POSTGRES",
-      requireApproval: true,
-      lastActivityAt: "2025-11-29",
-    },
-    {
-      id: 3,
-      name: "데이터 분석 팀",
-      description: "DWH, Mart, BI 도구 연동용 DB를 관리하는 분석 워크스페이스",
-      env: "dev",
-      projectCount: 3,
-      memberCount: 4,
-      defaultDbType: "POSTGRES",
-      requireApproval: false,
-      lastActivityAt: "2025-11-28",
-    },
-  ];
-
-  isLoading.value = false;
-};
 
 const filteredWorkspaces = computed(() => {
-  let list = filterEnv.value === "all"
-    ? [...workspaces.value]
-    : workspaces.value.filter((w) => w.env === filterEnv.value);
+  let list =
+    filterEnv.value === 'all'
+      ? [...store.workspaces]
+      : store.workspaces.filter((w) => w.environment === filterEnv.value);
 
   const q = searchQuery.value.trim().toLowerCase();
   if (q) {
     list = list.filter(
       (w) =>
         w.name.toLowerCase().includes(q) ||
-        (w.description ?? "").toLowerCase().includes(q),
+        (w.description ?? '').toLowerCase().includes(q),
     );
   }
-
   return list;
 });
 
-const envLabel = (env: WorkspaceEnv) => {
+function envKey(env: WorkspaceEnvironment): 'prod' | 'stage' | 'dev' {
   switch (env) {
-    case "prod":  return "Production";
-    case "stage": return "Staging";
-    case "dev":   return "Development";
+    case 'PRODUCTION':  return 'prod';
+    case 'STAGING':     return 'stage';
+    case 'DEVELOPMENT': return 'dev';
   }
-};
+}
 
-const formatDate = (value: string) => {
-  if (!value) return "-";
+function envLabel(env: WorkspaceEnvironment): string {
+  switch (env) {
+    case 'PRODUCTION':  return 'Production';
+    case 'STAGING':     return 'Staging';
+    case 'DEVELOPMENT': return 'Development';
+  }
+}
+
+function formatDate(value?: string): string {
+  if (!value) return '-';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-};
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
-onMounted(loadWorkspaces);
+function openCreateModal() {
+  showCreateModal.value = true;
+}
+
+async function handleCreate(formData: Workspace) {
+  try {
+    const payload: CreateWorkspacePayload = {
+      name: (formData as any).name,
+      description: (formData as any).description,
+      environment: (formData as any).environment,
+      approvalPolicy: (formData as any).approvalPolicy,
+    };
+    await store.addWorkspace(payload);
+    showCreateModal.value = false;
+  } catch (e: any) {
+    // 에러는 store.error에 없으므로 간단히 alert
+    alert(e.response?.data?.message ?? '워크스페이스 생성에 실패했습니다.');
+  }
+}
+
+onMounted(() => {
+  store.loadWorkspaces();
+});
 </script>
 
 <style scoped>
@@ -335,6 +320,36 @@ onMounted(loadWorkspaces);
 
 .sort-select:focus {
   border-color: #2563eb;
+}
+
+/* ── 에러 배너 ──────────────────────────────────────────── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 0.84rem;
+  margin-bottom: 24px;
+}
+
+.error-retry {
+  margin-left: auto;
+  background: none;
+  border: 1px solid #fca5a5;
+  border-radius: 5px;
+  padding: 3px 10px;
+  color: #dc2626;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.error-retry:hover {
+  background: #fee2e2;
 }
 
 /* ── 로딩 ───────────────────────────────────────────────── */
@@ -480,11 +495,18 @@ onMounted(loadWorkspaces);
   color: #111827;
 }
 
-.card-db {
+.card-policy {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.card-policy[data-policy="MANUAL"] {
+  color: #d97706;
+}
+
+.card-policy[data-policy="AUTO"] {
   color: #2563eb;
-  font-family: "Fira Code", "Cascadia Code", monospace;
 }
 
 .card-desc {
@@ -583,46 +605,6 @@ onMounted(loadWorkspaces);
   margin: 0;
   font-size: 0.84rem;
   color: #6b7280;
-}
-
-/* ── 모달 ───────────────────────────────────────────────── */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  backdrop-filter: blur(2px);
-}
-
-.modal {
-  background: #ffffff;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 12px;
-  padding: 24px;
-  max-width: 360px;
-  width: 90%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
-}
-
-.modal-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.modal-desc {
-  margin: 0;
-  font-size: 0.82rem;
-  color: #6b7280;
-  text-align: center;
 }
 
 /* ── 반응형 ─────────────────────────────────────────────── */

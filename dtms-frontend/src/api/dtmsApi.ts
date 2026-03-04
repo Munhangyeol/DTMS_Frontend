@@ -103,6 +103,16 @@ export async function logout(): Promise<void> {
   }
 }
 
+const OAUTH_BASE = 'http://localhost:8080/api/auth/oauth2';
+
+export function redirectToKakaoLogin() {
+  window.location.href = `${OAUTH_BASE}/kakao`;
+}
+
+export function redirectToGoogleLogin() {
+  window.location.href = `${OAUTH_BASE}/google`;
+}
+
 // ===== 타입 정의 =====
 
 export interface DbConnectionInfo {
@@ -150,6 +160,75 @@ export interface Project {
   erdJson: ErdModel | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// ===== Workspace 타입 =====
+
+export type WorkspaceEnvironment = 'PRODUCTION' | 'STAGING' | 'DEVELOPMENT';
+export type ApprovalPolicy = 'MANUAL' | 'AUTO';
+
+export interface Workspace {
+  workspaceId: number;
+  name: string;
+  description?: string;
+  environment: WorkspaceEnvironment;
+  projectCount: number;
+  memberCount: number;
+  approvalPolicy: ApprovalPolicy;
+  lastActivityAt?: string;
+  createdAt: string;
+}
+
+export interface WorkspaceMember {
+  userId: string;
+  email: string;
+  name: string;
+  role: 'OWNER' | 'MEMBER';
+  joinedAt: string;
+}
+
+export interface CreateWorkspacePayload {
+  name: string;
+  description?: string;
+  environment: WorkspaceEnvironment;
+  approvalPolicy: ApprovalPolicy;
+}
+
+export interface UpdateWorkspacePayload {
+  name?: string;
+  description?: string;
+  environment?: WorkspaceEnvironment;
+  approvalPolicy?: ApprovalPolicy;
+}
+
+// ===== Workspace API =====
+
+export async function fetchWorkspaces(): Promise<Workspace[]> {
+  const res = await api.get('/workspaces');
+  return (res.data ?? []) as Workspace[];
+}
+
+export async function createWorkspace(payload: CreateWorkspacePayload): Promise<Workspace> {
+  const res = await api.post('/workspaces', payload);
+  return res.data as Workspace;
+}
+
+export async function updateWorkspace(id: number, payload: UpdateWorkspacePayload): Promise<Workspace> {
+  const res = await api.put(`/workspaces/${id}`, payload);
+  return res.data as Workspace;
+}
+
+export async function fetchWorkspaceMembers(id: number): Promise<WorkspaceMember[]> {
+  const res = await api.get(`/workspaces/${id}/members`);
+  return (res.data ?? []) as WorkspaceMember[];
+}
+
+export async function inviteMember(
+  workspaceId: number,
+  payload: { email: string; role: 'OWNER' | 'MEMBER' },
+): Promise<WorkspaceMember> {
+  const res = await api.post(`/workspaces/${workspaceId}/members`, payload);
+  return res.data as WorkspaceMember;
 }
 
 // ===== Project API =====

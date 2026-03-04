@@ -31,8 +31,11 @@ User
 | Axios 인터셉터 | 요청 헤더에 `Authorization: Bearer <token>` 자동 추가 |
 | 토큰 만료 처리 | 401 응답 시 로그인 화면으로 리다이렉트 |
 | 회원가입 / 비밀번호 재설정 | 현재 플레이스홀더 → 실제 화면 구현 |
+| 카카오 로그인 | `GET /api/auth/oauth2/kakao` → 카카오 인증 → 토큰 수신 |
+| 구글 로그인 | `GET /api/auth/oauth2/google` → 구글 인증 → 토큰 수신 |
+| OAuth 콜백 뷰 | `/auth/callback` 페이지 — URL 파라미터로 토큰 파싱 후 세션 저장 |
 
-**관련 파일**: `src/auth.ts`, `src/views/LoginView.vue`, `src/api/dtmsApi.ts`
+**관련 파일**: `src/auth.ts`, `src/views/LoginView.vue`, `src/views/OAuthCallbackView.vue`, `src/api/dtmsApi.ts`
 
 ---
 
@@ -130,6 +133,7 @@ User
 | `src/components/WorkspaceFormModal.vue` | Workspace 생성/수정 모달 |
 | `src/components/MigrationPanel.vue` | Migration 생성/이력 패널 |
 | `src/views/MigrationListView.vue` | Migration 이력 전용 뷰 (선택) |
+| `src/views/OAuthCallbackView.vue` | OAuth 콜백 처리 (토큰 파싱 → 세션 저장 → 리다이렉트) |
 
 ---
 

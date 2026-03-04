@@ -1,6 +1,6 @@
 # DTMS Frontend — 개발 진행 현황
 
-> 마지막 업데이트: 2026-02-22
+> 마지막 업데이트: 2026-03-04
 
 ---
 
@@ -8,8 +8,8 @@
 
 | Phase | 항목 | 상태 |
 |-------|------|------|
-| Phase 1 | 인증 실제 연동 | 🔴 미시작 |
-| Phase 2 | Workspace 기능 완성 | 🟡 UI 완성, API 미연동 |
+| Phase 1 | 인증 실제 연동 | 🟡 기본 로그인 완료, 소셜 로그인 미구현 |
+| Phase 2 | Workspace 기능 완성 | 🟢 완료 (API 연동, 스토어, 생성 모달) |
 | Phase 3 | Project 기능 완성 | 🟡 UI 완성, API 미연동 |
 | Phase 4 | ERD 핵심 기능 완성 | 🟡 ERDCanvas 구현, API 연동 일부 |
 | Phase 5 | Migration 워크플로우 | 🔴 미시작 |
@@ -30,14 +30,17 @@
 
 ### 인증 (`src/auth.ts`, `LoginView.vue`)
 
-- [x] localStorage 기반 세션 관리 구조 (`SESSION_VERSION = "v2"`)
-- [x] `AuthUser` 인터페이스 (`email`, `role`)
-- [x] `getCurrentUser()`, `setCurrentUser()`, `clearCurrentUser()` 함수
-- [x] 로그인 UI (2컬럼 레이아웃, 브랜딩 + 폼)
+- [x] localStorage 기반 세션 관리 구조 (`SESSION_VERSION = "v3"`)
+- [x] `AuthUser` 인터페이스 (`userId`, `email`, `name`, `role`)
+- [x] `getCurrentUser()`, `saveSession()`, `clearSession()` 함수
+- [x] 로그인 UI (이메일/비밀번호 폼)
 - [x] 라우터 가드 (미인증 → /login, 인증됨 → /projects)
-- [ ] 실제 인증 API 연동 (현재 하드코딩: admin1 / mhg1018!)
-- [ ] Axios 인터셉터 — Authorization 헤더 자동 주입
-- [ ] 토큰 만료 처리 (401 핸들링)
+- [x] 실제 인증 API 연동 (`POST /api/auth/login`)
+- [x] Axios 인터셉터 — Authorization 헤더 자동 주입
+- [x] 토큰 만료 처리 (401 → refresh → 재시도)
+- [x] 카카오 소셜 로그인 (`GET /api/auth/oauth2/kakao` 리다이렉트)
+- [x] 구글 소셜 로그인 (`GET /api/auth/oauth2/google` 리다이렉트)
+- [x] OAuth 콜백 뷰 (`/auth/callback` — 토큰 파싱 + 세션 저장)
 
 ### 공용 컴포넌트
 
@@ -70,12 +73,12 @@
 ### WorkspaceListView (`/workspaces`)
 
 - [x] 워크스페이스 카드 목록 UI (이름, 설명, 환경 배지, 프로젝트 수, 멤버 수)
-- [x] 환경 필터 탭 (all / prod / stage / dev) UI
-- [x] 승인 정책 표시 UI
-- [x] 워크스페이스 생성 버튼 (더미 모달)
-- [ ] `GET /workspaces` 실제 API 연동 (현재 목 데이터 3건)
-- [ ] Workspace 생성 모달 실제 구현 (`WorkspaceFormModal.vue`)
-- [ ] 환경 필터 실제 동작
+- [x] 환경 필터 (all / PRODUCTION / STAGING / DEVELOPMENT) 실제 동작
+- [x] 승인 정책 표시 UI (수동/자동)
+- [x] `GET /workspaces` 실제 API 연동 (`useWorkspaceStore`)
+- [x] Workspace 생성 모달 구현 (`WorkspaceFormModal.vue`)
+- [x] `POST /workspaces` 연동 (store.addWorkspace)
+- [x] 에러 배너 + 다시 시도 버튼
 - [ ] 멤버 초대 기능
 
 ### DocsView (`/docs`)
@@ -116,10 +119,8 @@
 
 | 파일 | 이유 |
 |------|------|
-| `src/stores/workspace.ts` | Workspace 상태 전역 관리 필요 |
 | `src/stores/project.ts` | 현재 Project 상태 관리 필요 |
 | `src/stores/auth.ts` | auth.ts 로직 Pinia로 이전 |
-| `src/components/WorkspaceFormModal.vue` | Workspace 생성/수정 모달 |
 | `src/components/MigrationPanel.vue` | Migration 생성/이력 패널 |
 
 ---
@@ -142,3 +143,4 @@
 | 날짜 | 내용 |
 |------|------|
 | 2026-02-22 | progress.md 최초 작성 — 현재 코드 기반 상태 정리 |
+| 2026-03-04 | Phase 2 완료 — Workspace API 연동, stores/workspace.ts, WorkspaceFormModal.vue 생성 |

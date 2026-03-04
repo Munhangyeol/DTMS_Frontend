@@ -10,6 +10,7 @@ import WorkspaceListView from "../views/WorkspaceListView.vue";
 import DocsView from "../views/DocsView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import IntroView from "../views/IntroView.vue";
+import OAuthCallbackView from "../views/OAuthCallbackView.vue";
 
 import { getCurrentUser } from "@/auth";
 
@@ -33,9 +34,14 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
-    // 루트로 들어오면 /projects로 보내기
+    path: "/auth/callback",
+    name: "oauthCallback",
+    component: OAuthCallbackView,
+    meta: { public: true },
+  },
+  {
     path: "/",
-    redirect: "/projects",
+    redirect: "/intro",
   },
   {
     path: "/projects",
