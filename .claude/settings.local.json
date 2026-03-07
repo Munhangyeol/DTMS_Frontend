@@ -4,7 +4,8 @@
       "Bash(cd:*)",
       "Bash(cd C:\\\\claude-code\\\\DTMS\\\\DTMS_Frontend:*)",
       "Bash(cd /c/claude-code/DTMS/DTMS_Frontend/dtms-frontend && npm run build 2>&1)",
-      "Bash(cd /c/claude-code/DTMS/DTMS_Frontend/dtms-frontend && npm run test:unit -- --run 2>&1)"
+      "Bash(cd /c/claude-code/DTMS/DTMS_Frontend/dtms-frontend && npm run test:unit -- --run 2>&1)",
+      "Bash(npm run:*)"
     ]
   }
 }

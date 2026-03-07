@@ -10,8 +10,8 @@
 |-------|------|------|
 | Phase 1 | 인증 실제 연동 | 🟡 기본 로그인 완료, 소셜 로그인 미구현 |
 | Phase 2 | Workspace 기능 완성 | 🟢 완료 (API 연동, 스토어, 생성 모달) |
-| Phase 3 | Project 기능 완성 | 🟡 UI 완성, API 미연동 |
-| Phase 4 | ERD 핵심 기능 완성 | 🟡 ERDCanvas 구현, API 연동 일부 |
+| Phase 3 | Project 기능 완성 | 🟢 완료 (API 연동, 스토어, 편집/삭제) |
+| Phase 4 | ERD 핵심 기능 완성 | 🟢 완료 (fetchProject, updateErd, previewDdl, testConnection, Migration 생성) |
 | Phase 5 | Migration 워크플로우 | 🔴 미시작 |
 | Phase 6 | Docs / Settings 완성 | 🟡 UI 완성, API 미연동 |
 
@@ -54,10 +54,13 @@
 - [x] 프로젝트 카드 목록 UI (이름, 설명, DB 타입, 호스트, 날짜)
 - [x] 로딩 상태 애니메이션
 - [x] 빈 상태 UI
-- [x] 정렬 옵션 UI (미연동)
-- [ ] `fetchProjects()` 실제 API 연동 (현재 목 데이터 3건)
-- [ ] `createProject()` 연동 (ProjectFormModal → API)
-- [ ] 프로젝트 편집 / 삭제 기능
+- [x] 정렬 옵션 (최근 업데이트 / 이름 A-Z)
+- [x] 검색 필터 (이름, 설명, DB명)
+- [x] `fetchProjects()` 실제 API 연동 (`useProjectStore`)
+- [x] `createProject()` 연동 (ProjectFormModal → API)
+- [x] 프로젝트 편집 (카드 ⋮ 메뉴 → 편집 모달)
+- [x] 프로젝트 삭제 (확인 다이얼로그 + `DELETE /projects/:id`)
+- [x] 에러 배너 + 다시 시도 버튼
 
 ### ProjectDetailView (`/projects/:id`)
 
@@ -65,10 +68,11 @@
 - [x] ERDCanvas 컴포넌트 통합
 - [x] "DDL Preview", "Create Migration" 버튼 UI
 - [x] 로딩 상태
-- [ ] `fetchProject(id)` 연동 → ERDCanvas에 실제 모델 로드
-- [ ] `updateErd()` 연동 (ERD 저장)
-- [ ] `previewDdl()` 연동 → SqlPreviewPanel 실제 출력
-- [ ] Migration 생성 워크플로우 구현
+- [x] `fetchProject(id)` 연동 → ERDCanvas에 실제 모델 로드
+- [x] `updateErd()` 연동 (ERD 저장 버튼 + 토스트 피드백)
+- [x] `previewDdl()` 연동 → DDL 모달 (복사 버튼 포함)
+- [x] `testConnection()` 연동 → meta-card 내 테스트 버튼 + 지연시간 표시
+- [x] Migration 생성 모달 (설명 입력 → 결과 표시, 위험도/스크립트 확인)
 
 ### WorkspaceListView (`/workspaces`)
 
@@ -119,7 +123,7 @@
 
 | 파일 | 이유 |
 |------|------|
-| `src/stores/project.ts` | 현재 Project 상태 관리 필요 |
+| ~~`src/stores/project.ts`~~ | ✅ 생성 완료 |
 | `src/stores/auth.ts` | auth.ts 로직 Pinia로 이전 |
 | `src/components/MigrationPanel.vue` | Migration 생성/이력 패널 |
 
@@ -144,3 +148,5 @@
 |------|------|
 | 2026-02-22 | progress.md 최초 작성 — 현재 코드 기반 상태 정리 |
 | 2026-03-04 | Phase 2 완료 — Workspace API 연동, stores/workspace.ts, WorkspaceFormModal.vue 생성 |
+| 2026-03-06 | Phase 3 완료 — Project API 연동, stores/project.ts 생성, 편집/삭제 기능, ProjectFormModal 리디자인 |
+| 2026-03-06 | Phase 4 완료 — fetchProject 연동, ERD 저장, DDL 미리보기 모달, DB 연결 테스트, Migration 생성 모달, dtmsApi.ts에 Migration API 추가 |

@@ -233,24 +233,42 @@ export async function inviteMember(
 
 // ===== Project API =====
 
-export async function createProject(payload: {
+export interface CreateProjectPayload {
   name: string;
   description?: string;
   workspaceId?: number;
   dbConnection: DbConnectionInfo;
-}): Promise<Project> {
+}
+
+export interface UpdateProjectPayload {
+  name?: string;
+  description?: string;
+  dbConnection?: DbConnectionInfo;
+}
+
+export async function createProject(payload: CreateProjectPayload): Promise<Project> {
   const res = await api.post('/projects', payload);
   return res.data as Project;
 }
 
-export async function fetchProjects(): Promise<Project[]> {
-  const res = await api.get('/projects');
-  return res.data as Project[];
+export async function fetchProjects(workspaceId?: number): Promise<Project[]> {
+  const params = workspaceId ? { workspaceId } : undefined;
+  const res = await api.get('/projects', { params });
+  return (res.data ?? []) as Project[];
 }
 
 export async function fetchProject(id: number): Promise<Project> {
   const res = await api.get(`/projects/${id}`);
   return res.data as Project;
+}
+
+export async function updateProject(id: number, payload: UpdateProjectPayload): Promise<Project> {
+  const res = await api.put(`/projects/${id}`, payload);
+  return res.data as Project;
+}
+
+export async function deleteProject(id: number): Promise<void> {
+  await api.delete(`/projects/${id}`);
 }
 
 // ===== ERD / DDL API =====
@@ -270,4 +288,59 @@ export async function previewDdl(
 ): Promise<{ ddl: string }> {
   const res = await api.post(`/projects/${projectId}/ddl/preview`, { erd });
   return res.data as { ddl: string };
+}
+
+export async function testConnection(
+  projectId: number,
+): Promise<{ connected: boolean; latencyMs?: number; error?: string }> {
+  const res = await api.post(`/projects/${projectId}/test-connection`);
+  return res.data;
+}
+
+// ===== Migration API =====
+
+export type MigrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'APPLIED';
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface Migration {
+  migrationId: number;
+  projectId: number;
+  description: string;
+  status: MigrationStatus;
+  riskLevel: RiskLevel;
+  riskDetails: string[];
+  script: string;
+  createdAt: string;
+  appliedAt?: string;
+}
+
+export async function createMigration(
+  projectId: number,
+  description: string,
+): Promise<Migration> {
+  const res = await api.post(`/projects/${projectId}/migrations`, { description });
+  return res.data as Migration;
+}
+
+export async function fetchMigrations(
+  projectId: number,
+  status?: MigrationStatus,
+): Promise<Migration[]> {
+  const params = status ? { status } : undefined;
+  const res = await api.get(`/projects/${projectId}/migrations`, { params });
+  return (res.data ?? []) as Migration[];
+}
+
+export async function approveMigration(
+  projectId: number,
+  migrationId: number,
+): Promise<void> {
+  await api.post(`/projects/${projectId}/migrations/${migrationId}/approve`);
+}
+
+export async function applyMigration(
+  projectId: number,
+  migrationId: number,
+): Promise<void> {
+  await api.post(`/projects/${projectId}/migrations/${migrationId}/apply`);
 }

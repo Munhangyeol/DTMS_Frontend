@@ -7,7 +7,7 @@
       <!-- 페이지 헤더 -->
       <div class="page-header">
         <h1 class="page-title">All projects</h1>
-        <button class="btn-new" @click="showCreateModal = true">
+        <button class="btn-new" @click="openCreateModal">
           <span class="btn-icon">+</span> New project
         </button>
       </div>
@@ -32,104 +32,144 @@
         </select>
       </div>
 
+      <!-- 에러 배너 -->
+      <div v-if="projectStore.error" class="error-banner">
+        <span>{{ projectStore.error }}</span>
+        <button class="retry-btn" @click="projectStore.loadProjects()">다시 시도</button>
+      </div>
+
       <!-- 로딩 -->
-      <div v-if="isLoading" class="loading-wrap">
+      <div v-if="projectStore.isLoading" class="loading-wrap">
         <div class="spinner" />
         <p class="loading-text">Loading projects...</p>
       </div>
 
       <!-- 그리드 -->
-      <div v-else class="project-grid">
-        <!-- 프로젝트 카드 -->
-        <article
-          v-for="p in filteredProjects"
-          :key="p.id"
-          class="project-card"
-          @click="goDetail(p.id)"
-        >
-          <div class="card-header">
-            <span class="status-dot" />
-            <span
-              class="db-tag"
-              :class="p.dbConnection.dbType === 'MYSQL' ? 'db-mysql' : 'db-pg'"
-            >{{ p.dbConnection.dbType }}</span>
-          </div>
+      <template v-else-if="!projectStore.error">
+        <div class="project-grid">
+          <!-- 프로젝트 카드 -->
+          <article
+            v-for="p in filteredProjects"
+            :key="p.id"
+            class="project-card"
+            @click="goDetail(p.id)"
+          >
+            <div class="card-header">
+              <span class="status-dot" />
+              <div class="card-header-right">
+                <span
+                  class="db-tag"
+                  :class="p.dbConnection.dbType === 'MYSQL' ? 'db-mysql' : 'db-pg'"
+                >{{ p.dbConnection.dbType }}</span>
 
-          <div class="card-body">
-            <div
-              class="card-avatar"
-              :class="p.dbConnection.dbType === 'MYSQL' ? 'avatar-mysql' : 'avatar-pg'"
-            >
-              {{ p.name.charAt(0).toUpperCase() }}
+                <!-- 카드 메뉴 -->
+                <div class="card-menu" @click.stop>
+                  <button class="menu-trigger" @click="toggleMenu(p.id)">⋮</button>
+                  <div v-if="activeMenuId === p.id" class="menu-dropdown">
+                    <button class="menu-item" @click="openEditModal(p)">편집</button>
+                    <button class="menu-item menu-item-danger" @click="confirmDelete(p)">삭제</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <h2 class="card-name">{{ p.name }}</h2>
-            <p class="card-db">{{ p.dbConnection.databaseName }}</p>
-            <p class="card-desc">{{ p.description || "No description" }}</p>
-          </div>
 
-          <div class="card-footer">
-            <span class="footer-host">{{ p.dbConnection.host }}:{{ p.dbConnection.port }}</span>
-            <span class="footer-date">Updated {{ formatDate(p.updatedAt) }}</span>
-          </div>
-        </article>
+            <div class="card-body">
+              <div
+                class="card-avatar"
+                :class="p.dbConnection.dbType === 'MYSQL' ? 'avatar-mysql' : 'avatar-pg'"
+              >
+                {{ p.name.charAt(0).toUpperCase() }}
+              </div>
+              <h2 class="card-name">{{ p.name }}</h2>
+              <p class="card-db">{{ p.dbConnection.databaseName }}</p>
+              <p class="card-desc">{{ p.description || "No description" }}</p>
+            </div>
 
-        <!-- 새 프로젝트 카드 (dashed) -->
-        <button class="card-new" @click="showCreateModal = true">
-          <span class="card-new-icon">+</span>
-          <span class="card-new-label">New project</span>
-        </button>
-      </div>
+            <div class="card-footer">
+              <span class="footer-host">{{ p.dbConnection.host }}:{{ p.dbConnection.port }}</span>
+              <span class="footer-date">Updated {{ formatDate(p.updatedAt) }}</span>
+            </div>
+          </article>
 
-      <!-- 빈 상태 -->
-      <div v-if="!isLoading && filteredProjects.length === 0" class="empty-state">
-        <div class="empty-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="2" y="3" width="20" height="14" rx="2" />
-            <path d="M8 21h8M12 17v4" />
-          </svg>
+          <!-- 새 프로젝트 카드 (dashed) -->
+          <button class="card-new" @click="openCreateModal">
+            <span class="card-new-icon">+</span>
+            <span class="card-new-label">New project</span>
+          </button>
         </div>
-        <p class="empty-title">
-          {{ searchQuery ? "No projects match your search" : "No projects yet" }}
-        </p>
-        <p class="empty-sub">
-          {{
-            searchQuery
-              ? "Try a different keyword"
-              : "Create your first project to get started"
-          }}
-        </p>
-        <button v-if="!searchQuery" class="btn-new" @click="showCreateModal = true">
-          <span class="btn-icon">+</span> New project
-        </button>
-      </div>
+
+        <!-- 빈 상태 -->
+        <div v-if="filteredProjects.length === 0" class="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M8 21h8M12 17v4" />
+            </svg>
+          </div>
+          <p class="empty-title">
+            {{ searchQuery ? "No projects match your search" : "No projects yet" }}
+          </p>
+          <p class="empty-sub">
+            {{ searchQuery ? "Try a different keyword" : "Create your first project to get started" }}
+          </p>
+          <button v-if="!searchQuery" class="btn-new" @click="openCreateModal">
+            <span class="btn-icon">+</span> New project
+          </button>
+        </div>
+      </template>
     </main>
 
+    <!-- 생성/편집 모달 -->
     <ProjectFormModal
-      v-if="showCreateModal"
-      @close="showCreateModal = false"
+      v-if="showModal"
+      :edit-target="editTarget ?? undefined"
+      @close="closeModal"
       @created="onCreated"
+      @updated="onUpdated"
     />
+
+    <!-- 삭제 확인 다이얼로그 -->
+    <div v-if="deleteTarget" class="backdrop" @mousedown.self="deleteTarget = null">
+      <div class="confirm-dialog">
+        <h3 class="confirm-title">프로젝트 삭제</h3>
+        <p class="confirm-msg">
+          <strong>{{ deleteTarget.name }}</strong> 프로젝트를 삭제하시겠습니까?<br />
+          이 작업은 되돌릴 수 없습니다.
+        </p>
+        <div class="confirm-actions">
+          <button class="btn-cancel" @click="deleteTarget = null" :disabled="deleteLoading">취소</button>
+          <button class="btn-danger" @click="executeDelete" :disabled="deleteLoading">
+            <span v-if="deleteLoading" class="btn-spinner" />
+            {{ deleteLoading ? '삭제 중...' : '삭제' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
-import { type Project } from "../api/dtmsApi";
+import { useProjectStore } from "@/stores/project";
+import type { Project } from "@/api/dtmsApi";
 import ProjectFormModal from "../components/ProjectFormModal.vue";
 import AppHeader from "../components/AppHeader.vue";
 
 const router = useRouter();
+const projectStore = useProjectStore();
 
-const projects = ref<Project[]>([]);
-const showCreateModal = ref(false);
-const isLoading = ref(true);
+const showModal = ref(false);
+const editTarget = ref<Project | null>(null);
+const deleteTarget = ref<Project | null>(null);
+const deleteLoading = ref(false);
+const activeMenuId = ref<number | null>(null);
 const sortOption = ref<"recent" | "name">("recent");
 const searchQuery = ref("");
 
-/** 검색 + 정렬 통합 computed */
+/** 검색 + 정렬 */
 const filteredProjects = computed(() => {
-  let list = [...projects.value];
+  let list = [...projectStore.projects];
 
   const q = searchQuery.value.trim().toLowerCase();
   if (q) {
@@ -150,73 +190,54 @@ const filteredProjects = computed(() => {
   return list;
 });
 
-const loadProjects = async () => {
-  try {
-    isLoading.value = true;
+function openCreateModal() {
+  editTarget.value = null;
+  showModal.value = true;
+}
 
-    // TODO: 실제 API 연동
-    projects.value = [
-      {
-        id: 1,
-        name: "User Service",
-        description: "유저 인증 및 프로필 관리 도메인",
-        dbConnection: {
-          dbType: "MYSQL",
-          host: "localhost",
-          port: 3306,
-          databaseName: "user_db",
-          username: "root",
-          password: "",
-        },
-        erdJson: null,
-        createdAt: "2025-11-30",
-        updatedAt: "2025-11-30",
-      },
-      {
-        id: 2,
-        name: "Order Service",
-        description: "주문/결제 트랜잭션 관리 DB",
-        dbConnection: {
-          dbType: "POSTGRES",
-          host: "prod-db.example.com",
-          port: 5432,
-          databaseName: "order",
-          username: "admin",
-          password: "",
-        },
-        erdJson: null,
-        createdAt: "2025-11-29",
-        updatedAt: "2025-11-29",
-      },
-      {
-        id: 3,
-        name: "Inventory Service",
-        description: "상품 재고 관리 시스템",
-        dbConnection: {
-          dbType: "MYSQL",
-          host: "192.168.0.10",
-          port: 3306,
-          databaseName: "inventory",
-          username: "svc",
-          password: "",
-        },
-        erdJson: null,
-        createdAt: "2025-11-28",
-        updatedAt: "2025-11-28",
-      },
-    ];
+function openEditModal(project: Project) {
+  editTarget.value = project;
+  showModal.value = true;
+  activeMenuId.value = null;
+}
+
+function closeModal() {
+  showModal.value = false;
+  editTarget.value = null;
+}
+
+const onCreated = (_project: Project) => {
+  closeModal();
+};
+
+const onUpdated = (_project: Project) => {
+  closeModal();
+};
+
+function confirmDelete(project: Project) {
+  deleteTarget.value = project;
+  activeMenuId.value = null;
+}
+
+const executeDelete = async () => {
+  if (!deleteTarget.value) return;
+  deleteLoading.value = true;
+  try {
+    await projectStore.removeProject(deleteTarget.value.id);
+    deleteTarget.value = null;
+  } catch (e: any) {
+    alert("삭제 실패: " + (e.response?.data?.message ?? e.message));
   } finally {
-    isLoading.value = false;
+    deleteLoading.value = false;
   }
 };
 
+function toggleMenu(id: number) {
+  activeMenuId.value = activeMenuId.value === id ? null : id;
+}
+
 const goDetail = (id: number) => {
   router.push({ name: "projectDetail", params: { id } });
-};
-
-const onCreated = async () => {
-  showCreateModal.value = false;
-  await loadProjects();
 };
 
 /** "2025-11-30" → "Nov 30, 2025" */
@@ -227,7 +248,22 @@ const formatDate = (value: string) => {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 
-onMounted(loadProjects);
+// 메뉴 외부 클릭 시 닫기
+const onDocumentClick = (e: MouseEvent) => {
+  const target = e.target as HTMLElement;
+  if (!target.closest(".card-menu")) {
+    activeMenuId.value = null;
+  }
+};
+
+onMounted(() => {
+  projectStore.loadProjects();
+  document.addEventListener("click", onDocumentClick);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", onDocumentClick);
+});
 </script>
 
 <style scoped>
@@ -283,10 +319,6 @@ onMounted(loadProjects);
   border-color: #93c5fd;
 }
 
-.btn-new:active {
-  background: #bfdbfe;
-}
-
 .btn-icon {
   font-size: 0.9rem;
   line-height: 1;
@@ -297,7 +329,7 @@ onMounted(loadProjects);
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 20px;
 }
 
 .search-wrap {
@@ -329,13 +361,8 @@ onMounted(loadProjects);
   transition: border-color 0.12s ease;
 }
 
-.search-input::placeholder {
-  color: #9ca3af;
-}
-
-.search-input:focus {
-  border-color: #2563eb;
-}
+.search-input::placeholder { color: #9ca3af; }
+.search-input:focus { border-color: #2563eb; }
 
 .sort-select {
   padding: 8px 12px;
@@ -346,12 +373,38 @@ onMounted(loadProjects);
   font-size: 0.84rem;
   outline: none;
   cursor: pointer;
-  transition: border-color 0.12s ease;
 }
 
-.sort-select:focus {
-  border-color: #2563eb;
+.sort-select:focus { border-color: #2563eb; }
+
+/* ── 에러 배너 ──────────────────────────────────────────── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: #dc2626;
 }
+
+.retry-btn {
+  padding: 5px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #dc2626;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+.retry-btn:hover { background: #fee2e2; }
 
 /* ── 로딩 ───────────────────────────────────────────────── */
 .loading-wrap {
@@ -371,9 +424,7 @@ onMounted(loadProjects);
   animation: spin 0.7s linear infinite;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .loading-text {
   margin: 0;
@@ -407,9 +458,7 @@ onMounted(loadProjects);
   transform: translateY(-2px);
 }
 
-.project-card:active {
-  transform: translateY(0);
-}
+.project-card:active { transform: translateY(0); }
 
 /* card-header */
 .card-header {
@@ -417,6 +466,12 @@ onMounted(loadProjects);
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
+}
+
+.card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .status-dot {
@@ -447,6 +502,59 @@ onMounted(loadProjects);
   border: 1px solid rgba(129, 140, 248, 0.3);
 }
 
+/* 카드 메뉴 */
+.card-menu {
+  position: relative;
+}
+
+.menu-trigger {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #9ca3af;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: background 0.1s, color 0.1s;
+}
+
+.menu-trigger:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.menu-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  z-index: 50;
+  min-width: 100px;
+  overflow: hidden;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  background: none;
+  border: none;
+  font-size: 0.84rem;
+  color: #374151;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.menu-item:hover { background: #f9fafb; }
+
+.menu-item-danger { color: #dc2626; }
+.menu-item-danger:hover { background: #fef2f2; }
+
 /* card-body */
 .card-body {
   flex: 1;
@@ -468,15 +576,8 @@ onMounted(loadProjects);
   margin-bottom: 8px;
 }
 
-.avatar-mysql {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-}
-
-.avatar-pg {
-  background: rgba(129, 140, 248, 0.15);
-  color: #818cf8;
-}
+.avatar-mysql { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+.avatar-pg    { background: rgba(129, 140, 248, 0.15); color: #818cf8; }
 
 .card-name {
   margin: 0;
@@ -494,11 +595,10 @@ onMounted(loadProjects);
 }
 
 .card-desc {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: 0.8rem;
   color: #6b7280;
   line-height: 1.5;
-  margin-top: 4px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -524,9 +624,7 @@ onMounted(loadProjects);
   white-space: nowrap;
 }
 
-.footer-date {
-  color: #9ca3af;
-}
+.footer-date { color: #9ca3af; }
 
 /* ── 새 프로젝트 카드 (dashed) ──────────────────────────── */
 .card-new {
@@ -551,15 +649,8 @@ onMounted(loadProjects);
   color: #2563eb;
 }
 
-.card-new-icon {
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-.card-new-label {
-  font-size: 0.84rem;
-  font-weight: 500;
-}
+.card-new-icon { font-size: 1.6rem; line-height: 1; }
+.card-new-label { font-size: 0.84rem; font-weight: 500; }
 
 /* ── 빈 상태 ────────────────────────────────────────────── */
 .empty-state {
@@ -571,54 +662,106 @@ onMounted(loadProjects);
   text-align: center;
 }
 
-.empty-icon {
-  width: 48px;
-  height: 48px;
-  color: #4b5563;
-  margin-bottom: 4px;
+.empty-icon { width: 48px; height: 48px; color: #4b5563; margin-bottom: 4px; }
+.empty-icon svg { width: 100%; height: 100%; }
+
+.empty-title { margin: 0; font-size: 1rem; font-weight: 600; color: #111827; }
+.empty-sub   { margin: 0; font-size: 0.84rem; color: #6b7280; }
+
+/* ── 삭제 확인 다이얼로그 ───────────────────────────────── */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 200;
+  padding: 16px;
 }
 
-.empty-icon svg {
+.confirm-dialog {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 28px 28px 24px;
   width: 100%;
-  height: 100%;
+  max-width: 380px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+  font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.empty-title {
-  margin: 0;
+.confirm-title {
+  margin: 0 0 12px;
   font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: #0f172a;
 }
 
-.empty-sub {
-  margin: 0;
-  font-size: 0.84rem;
-  color: #6b7280;
+.confirm-msg {
+  margin: 0 0 20px;
+  font-size: 0.86rem;
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-cancel {
+  padding: 8px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.btn-cancel:hover:not(:disabled) { background: #f9fafb; }
+.btn-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 7px;
+  background: #dc2626;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.btn-danger:hover:not(:disabled) { background: #b91c1c; }
+.btn-danger:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-top-color: #ffffff;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
 }
 
 /* ── 반응형 ─────────────────────────────────────────────── */
 @media (max-width: 1024px) {
-  .project-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  .project-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 640px) {
-  .page-main {
-    padding-inline: 16px;
-  }
-
-  .project-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .filter-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search-wrap {
-    max-width: 100%;
-  }
+  .page-main { padding-inline: 16px; }
+  .project-grid { grid-template-columns: 1fr; }
+  .filter-bar { flex-direction: column; align-items: stretch; }
+  .search-wrap { max-width: 100%; }
 }
 </style>
