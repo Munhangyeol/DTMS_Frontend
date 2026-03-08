@@ -6,7 +6,6 @@
     <main class="page-main">
       <div class="page-header">
         <h1 class="page-title">Settings</h1>
-        <span class="page-hint">UI only — 실제 저장 기능은 API 연동 후 활성화됩니다</span>
       </div>
 
       <div class="settings-layout">
@@ -37,7 +36,10 @@
               <p class="section-desc">프로필 정보와 기본 워크스페이스를 관리합니다.</p>
             </div>
             <div class="section-divider" />
-            <div class="section-body">
+            <div v-if="accountLoading" class="section-loading">
+              <div class="spinner" />
+            </div>
+            <div v-else class="section-body">
               <div class="form-row">
                 <div class="form-field">
                   <label class="field-label">이름</label>
@@ -51,16 +53,26 @@
               </div>
               <div class="form-field">
                 <label class="field-label">기본 워크스페이스</label>
-                <select class="field-input field-select" v-model="account.defaultWorkspaceId">
-                  <option v-for="ws in workspaces" :key="ws.id" :value="ws.id">
+                <select
+                  class="field-input field-select"
+                  v-model="account.defaultWorkspaceId"
+                  :disabled="!workspaceStore.workspaces.length"
+                >
+                  <option v-if="!workspaceStore.workspaces.length" :value="null">워크스페이스 없음</option>
+                  <option
+                    v-for="ws in workspaceStore.workspaces"
+                    :key="ws.workspaceId"
+                    :value="ws.workspaceId"
+                  >
                     {{ ws.name }}
                   </option>
                 </select>
                 <p class="field-help">로그인 시 기본적으로 열리는 워크스페이스입니다.</p>
               </div>
+              <div v-if="accountSaveMsg" class="save-msg" :class="accountSaveMsgType">{{ accountSaveMsg }}</div>
             </div>
             <div class="section-footer">
-              <button class="btn-save" type="button">변경 사항 저장</button>
+              <button class="btn-save" type="button" @click="saveAccount">변경 사항 저장</button>
             </div>
           </section>
 
@@ -71,41 +83,75 @@
                 <h2 class="section-title">워크스페이스 설정</h2>
                 <p class="section-desc">선택한 워크스페이스의 이름, 설명, 환경을 관리합니다.</p>
               </div>
-              <select class="head-select" v-model="selectedWorkspaceId">
-                <option v-for="ws in workspaces" :key="ws.id" :value="ws.id">
+              <select
+                class="head-select"
+                v-model="selectedWorkspaceId"
+                @change="onWorkspaceChange"
+              >
+                <option v-if="!workspaceStore.workspaces.length" :value="null">워크스페이스 없음</option>
+                <option
+                  v-for="ws in workspaceStore.workspaces"
+                  :key="ws.workspaceId"
+                  :value="ws.workspaceId"
+                >
                   {{ ws.name }}
                 </option>
               </select>
             </div>
             <div class="section-divider" />
-            <div v-if="currentWorkspace" class="section-body">
+            <div v-if="workspaceStore.isLoading" class="section-loading">
+              <div class="spinner" />
+            </div>
+            <div v-else-if="workspaceForm" class="section-body">
               <div class="form-row">
                 <div class="form-field">
                   <label class="field-label">이름</label>
-                  <input class="field-input" v-model="currentWorkspace.name" />
+                  <input class="field-input" v-model="workspaceForm.name" />
                 </div>
                 <div class="form-field">
                   <label class="field-label">설명</label>
-                  <textarea class="field-input" rows="2" v-model="currentWorkspace.description" />
+                  <textarea class="field-input" rows="2" v-model="workspaceForm.description" />
                 </div>
               </div>
               <div class="form-field">
                 <label class="field-label">환경</label>
                 <div class="pill-row">
                   <button
-                    v-for="env in ['dev', 'stage', 'prod']"
+                    v-for="env in (['DEVELOPMENT', 'STAGING', 'PRODUCTION'] as const)"
                     :key="env"
                     class="pill-toggle"
-                    :class="{ active: currentWorkspace.env === env }"
-                    @click="currentWorkspace.env = env as any"
+                    :class="{ active: workspaceForm.environment === env }"
+                    @click="workspaceForm.environment = env"
                   >
-                    {{ envLabel(env as any) }}
+                    {{ envLabel(env) }}
                   </button>
                 </div>
               </div>
+              <div class="form-field">
+                <label class="field-label">승인 정책</label>
+                <div class="pill-row">
+                  <button
+                    v-for="policy in (['AUTO', 'MANUAL'] as const)"
+                    :key="policy"
+                    class="pill-toggle"
+                    :class="{ active: workspaceForm.approvalPolicy === policy }"
+                    @click="workspaceForm.approvalPolicy = policy"
+                  >
+                    {{ policy === 'AUTO' ? '자동 승인' : '수동 승인' }}
+                  </button>
+                </div>
+                <p class="field-help">수동 승인: Migration 적용 전 OWNER가 승인해야 합니다.</p>
+              </div>
+              <div v-if="wsSaveMsg" class="save-msg" :class="wsSaveMsgType">{{ wsSaveMsg }}</div>
+            </div>
+            <div v-else class="section-body">
+              <p class="empty-hint">워크스페이스를 선택하세요.</p>
             </div>
             <div class="section-footer">
-              <button class="btn-save" type="button">변경 사항 저장</button>
+              <button class="btn-save" type="button" :disabled="!workspaceForm || isSavingWs" @click="saveWorkspace">
+                <span v-if="isSavingWs" class="mini-spinner dark" />
+                <span v-else>변경 사항 저장</span>
+              </button>
             </div>
           </section>
 
@@ -203,18 +249,146 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import AppHeader from "../components/AppHeader.vue";
+import { useWorkspaceStore } from "../stores/workspace";
+import { updateWorkspace, type WorkspaceEnvironment, type ApprovalPolicy } from "../api/dtmsApi";
+import { getCurrentUser } from "../auth";
 
-type WorkspaceEnv = "prod" | "stage" | "dev";
 type SectionKey = "account" | "workspace" | "migration" | "notifications";
 
-interface Workspace {
-  id: number;
+const workspaceStore = useWorkspaceStore();
+const activeSection = ref<SectionKey>("account");
+
+// ── 계정 ─────────────────────────────────────────────────────
+const accountLoading = ref(true);
+const accountSaveMsg = ref("");
+const accountSaveMsgType = ref<"success" | "error">("success");
+
+const PREF_KEY = "dtms_account_prefs";
+
+const account = ref({
+  name: "",
+  email: "",
+  defaultWorkspaceId: null as number | null,
+});
+
+function loadAccountPrefs() {
+  const user = getCurrentUser();
+  account.value.name = user?.name ?? "";
+  account.value.email = user?.email ?? "";
+
+  const raw = localStorage.getItem(PREF_KEY);
+  if (raw) {
+    try {
+      const prefs = JSON.parse(raw);
+      account.value.defaultWorkspaceId = prefs.defaultWorkspaceId ?? null;
+    } catch {}
+  }
+  accountLoading.value = false;
+}
+
+function saveAccount() {
+  const prefs = { defaultWorkspaceId: account.value.defaultWorkspaceId };
+  localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+
+  // Update session user name in localStorage
+  const SESSION_KEY = "dtms_current_user";
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (raw) {
+    try {
+      const session = JSON.parse(raw);
+      if (session.user) session.user.name = account.value.name;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch {}
+  }
+
+  accountSaveMsg.value = "설정이 저장되었습니다.";
+  accountSaveMsgType.value = "success";
+  setTimeout(() => { accountSaveMsg.value = ""; }, 3000);
+}
+
+// ── 워크스페이스 설정 ────────────────────────────────────────
+const selectedWorkspaceId = ref<number | null>(null);
+const isSavingWs = ref(false);
+const wsSaveMsg = ref("");
+const wsSaveMsgType = ref<"success" | "error">("success");
+
+interface WsForm {
   name: string;
   description: string;
-  env: WorkspaceEnv;
+  environment: WorkspaceEnvironment;
+  approvalPolicy: ApprovalPolicy;
 }
+
+const workspaceForm = ref<WsForm | null>(null);
+
+function onWorkspaceChange() {
+  const ws = workspaceStore.workspaces.find((w) => w.workspaceId === selectedWorkspaceId.value);
+  if (!ws) { workspaceForm.value = null; return; }
+  workspaceForm.value = {
+    name: ws.name,
+    description: ws.description ?? "",
+    environment: ws.environment,
+    approvalPolicy: ws.approvalPolicy,
+  };
+  wsSaveMsg.value = "";
+}
+
+async function saveWorkspace() {
+  if (!selectedWorkspaceId.value || !workspaceForm.value) return;
+  isSavingWs.value = true;
+  wsSaveMsg.value = "";
+  try {
+    await workspaceStore.editWorkspace(selectedWorkspaceId.value, {
+      name: workspaceForm.value.name,
+      description: workspaceForm.value.description,
+      environment: workspaceForm.value.environment,
+      approvalPolicy: workspaceForm.value.approvalPolicy,
+    });
+    wsSaveMsg.value = "워크스페이스 설정이 저장되었습니다.";
+    wsSaveMsgType.value = "success";
+    setTimeout(() => { wsSaveMsg.value = ""; }, 3000);
+  } catch (e: any) {
+    wsSaveMsg.value = e.response?.data?.message ?? "저장에 실패했습니다.";
+    wsSaveMsgType.value = "error";
+  } finally {
+    isSavingWs.value = false;
+  }
+}
+
+watch(
+  () => workspaceStore.workspaces,
+  (list) => {
+    if (list.length && !selectedWorkspaceId.value) {
+      selectedWorkspaceId.value = list[0]?.workspaceId ?? null;
+      onWorkspaceChange();
+    }
+  },
+);
+
+const envLabel = (env: WorkspaceEnvironment) => {
+  const map: Record<WorkspaceEnvironment, string> = {
+    PRODUCTION: "Production",
+    STAGING: "Staging",
+    DEVELOPMENT: "Development",
+  };
+  return map[env];
+};
+
+// ── 마이그레이션 정책 (UI only) ──────────────────────────────
+const migration = ref({
+  requireApprovalProd: true,
+  generateReleaseNote: true,
+  notifyChannel: "slack" as "none" | "email" | "slack",
+});
+
+// ── 알림 (UI only) ───────────────────────────────────────────
+const notifications = ref({
+  onRequest: true,
+  onApproved: true,
+  onDeployed: true,
+});
 
 const navItems: { key: SectionKey; label: string; icon: string }[] = [
   {
@@ -239,48 +413,20 @@ const navItems: { key: SectionKey; label: string; icon: string }[] = [
   },
 ];
 
-const activeSection = ref<SectionKey>("account");
-
-const workspaces = ref<Workspace[]>([
-  { id: 1, name: "Platform / 공통 인프라", description: "플랫폼팀 공통 리소스 워크스페이스", env: "prod" },
-  { id: 2, name: "커머스 스쿼드", description: "커머스 도메인 워크스페이스", env: "stage" },
-]);
-
-const account = ref({
-  name: "문한결",
-  email: "mh@example.com",
-  defaultWorkspaceId: 1,
-});
-
-const selectedWorkspaceId = ref(1);
-
-const currentWorkspace = computed(() =>
-  workspaces.value.find((w) => w.id === selectedWorkspaceId.value)
-);
-
-const migration = ref({
-  requireApprovalProd: true,
-  generateReleaseNote: true,
-  notifyChannel: "slack" as "none" | "email" | "slack",
-});
-
-const notifications = ref({
-  onRequest: true,
-  onApproved: true,
-  onDeployed: true,
-});
-
-const envLabel = (env: WorkspaceEnv) => {
-  switch (env) {
-    case "prod":  return "Production";
-    case "stage": return "Staging";
-    case "dev":   return "Development";
+onMounted(async () => {
+  loadAccountPrefs();
+  if (!workspaceStore.workspaces.length) {
+    await workspaceStore.loadWorkspaces();
   }
-};
+  if (workspaceStore.workspaces.length && !selectedWorkspaceId.value) {
+    selectedWorkspaceId.value = workspaceStore.workspaces[0]?.workspaceId ?? null;
+    onWorkspaceChange();
+  }
+});
 </script>
 
 <style scoped>
-/* ── 기본 ───────────────────────────────────────────────── */
+/* ── 기본 ───────────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
   background: #ffffff;
@@ -295,11 +441,8 @@ const envLabel = (env: WorkspaceEnv) => {
   padding: 32px 24px 60px;
 }
 
-/* ── 페이지 헤더 ────────────────────────────────────────── */
+/* ── 페이지 헤더 ────────────────────────────────────────────── */
 .page-header {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
   margin-bottom: 28px;
 }
 
@@ -310,12 +453,7 @@ const envLabel = (env: WorkspaceEnv) => {
   letter-spacing: -0.03em;
 }
 
-.page-hint {
-  font-size: 0.76rem;
-  color: #9ca3af;
-}
-
-/* ── 2단 레이아웃 ────────────────────────────────────────── */
+/* ── 2단 레이아웃 ────────────────────────────────────────────── */
 .settings-layout {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -323,7 +461,7 @@ const envLabel = (env: WorkspaceEnv) => {
   align-items: start;
 }
 
-/* ── 사이드바 네비게이션 ─────────────────────────────────── */
+/* ── 사이드바 네비게이션 ─────────────────────────────────────── */
 .settings-nav {
   position: sticky;
   top: 80px;
@@ -378,12 +516,12 @@ const envLabel = (env: WorkspaceEnv) => {
   height: 100%;
 }
 
-/* ── 콘텐츠 영역 ─────────────────────────────────────────── */
+/* ── 콘텐츠 영역 ─────────────────────────────────────────────── */
 .settings-content {
   min-width: 0;
 }
 
-/* ── 섹션 카드 ──────────────────────────────────────────── */
+/* ── 섹션 카드 ──────────────────────────────────────────────── */
 .settings-section {
   background: #ffffff;
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -428,6 +566,7 @@ const envLabel = (env: WorkspaceEnv) => {
   transition: border-color 0.12s ease;
   flex-shrink: 0;
   margin-left: 16px;
+  max-width: 200px;
 }
 
 .head-select:focus {
@@ -437,6 +576,25 @@ const envLabel = (env: WorkspaceEnv) => {
 .section-divider {
   height: 1px;
   background: #f3f4f6;
+}
+
+.section-loading {
+  display: flex;
+  justify-content: center;
+  padding: 32px;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #e5e7eb;
+  border-top-color: #2563eb;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .section-body {
@@ -454,8 +612,17 @@ const envLabel = (env: WorkspaceEnv) => {
   justify-content: flex-end;
 }
 
-/* ── 저장 버튼 ──────────────────────────────────────────── */
+.empty-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #9ca3af;
+}
+
+/* ── 저장 버튼 ──────────────────────────────────────────────── */
 .btn-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border-radius: 6px;
   border: 1px solid #c7d2fe;
   background: #eff6ff;
@@ -467,16 +634,37 @@ const envLabel = (env: WorkspaceEnv) => {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-.btn-save:hover {
+.btn-save:hover:not(:disabled) {
   background: #dbeafe;
   border-color: #93c5fd;
 }
 
-.btn-save:active {
-  background: #bfdbfe;
+.btn-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-/* ── 폼 ─────────────────────────────────────────────────── */
+/* ── 저장 메시지 ─────────────────────────────────────────────── */
+.save-msg {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.save-msg.success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.save-msg.error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+/* ── 폼 ─────────────────────────────────────────────────────── */
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -529,7 +717,7 @@ const envLabel = (env: WorkspaceEnv) => {
   color: #9ca3af;
 }
 
-/* ── pill 환경 토글 ─────────────────────────────────────── */
+/* ── pill 토글 ─────────────────────────────────────────────── */
 .pill-row {
   display: flex;
   gap: 6px;
@@ -558,7 +746,7 @@ const envLabel = (env: WorkspaceEnv) => {
   font-weight: 600;
 }
 
-/* ── 토글 스위치 ────────────────────────────────────────── */
+/* ── 토글 스위치 ────────────────────────────────────────────── */
 .toggle-field {
   display: flex;
   justify-content: space-between;
@@ -629,7 +817,24 @@ const envLabel = (env: WorkspaceEnv) => {
   transform: translateX(18px);
 }
 
-/* ── 반응형 ─────────────────────────────────────────────── */
+/* ── 미니 스피너 ────────────────────────────────────────────── */
+.mini-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 99, 235, 0.3);
+  border-top-color: #2563eb;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.mini-spinner.dark {
+  border-color: rgba(37, 99, 235, 0.3);
+  border-top-color: #2563eb;
+}
+
+/* ── 반응형 ─────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .settings-layout {
     grid-template-columns: 1fr;
@@ -669,6 +874,7 @@ const envLabel = (env: WorkspaceEnv) => {
   .head-select {
     margin-left: 0;
     width: 100%;
+    max-width: 100%;
   }
 }
 </style>

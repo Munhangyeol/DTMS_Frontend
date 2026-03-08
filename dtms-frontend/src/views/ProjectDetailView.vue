@@ -77,8 +77,35 @@
           </div>
         </div>
 
-        <!-- ERD 섹션 -->
-        <section class="erd-section">
+        <!-- 탭 바 -->
+        <div class="tab-bar">
+          <button
+            class="tab-btn"
+            :class="{ active: activeTab === 'erd' }"
+            @click="activeTab = 'erd'"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="1" y="3" width="5" height="4" rx="1" />
+              <rect x="1" y="9" width="5" height="4" rx="1" />
+              <rect x="8" y="5" width="7" height="6" rx="1" />
+              <path d="M6 5h2M6 11h2" stroke-linecap="round" />
+            </svg>
+            ERD 설계
+          </button>
+          <button
+            class="tab-btn"
+            :class="{ active: activeTab === 'migrations' }"
+            @click="activeTab = 'migrations'"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M2 8h12M10 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Migration 이력
+          </button>
+        </div>
+
+        <!-- ERD 탭 -->
+        <section v-show="activeTab === 'erd'" class="erd-section">
           <div class="section-header">
             <div>
               <h2 class="section-title">ERD 설계</h2>
@@ -105,6 +132,24 @@
           <div class="erd-card">
             <ERDCanvas v-model:erd="erd" />
           </div>
+        </section>
+
+        <!-- Migration 이력 탭 -->
+        <section v-show="activeTab === 'migrations'" class="migrations-section">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Migration 이력</h2>
+              <p class="section-sub">생성된 Migration 스크립트를 검토하고 승인 및 적용할 수 있습니다.</p>
+            </div>
+            <div class="section-actions">
+              <button class="btn-primary" @click="openMigrationModal">Migration 생성</button>
+            </div>
+          </div>
+          <MigrationPanel
+            ref="migrationPanelRef"
+            :project-id="projectId"
+            @toast="showToast"
+          />
         </section>
       </template>
     </main>
@@ -197,6 +242,7 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ERDCanvas from '../components/ERDCanvas.vue';
 import AppHeader from '../components/AppHeader.vue';
+import MigrationPanel from '../components/MigrationPanel.vue';
 import {
   fetchProject,
   updateErd,
@@ -212,6 +258,11 @@ const route = useRoute();
 const router = useRouter();
 
 const projectId = Number(route.params.id);
+
+// ── 탭 ───────────────────────────────────────────────────────
+type TabKey = 'erd' | 'migrations';
+const activeTab = ref<TabKey>('erd');
+const migrationPanelRef = ref<InstanceType<typeof MigrationPanel> | null>(null);
 
 // ── 프로젝트 로드 ────────────────────────────────────────────
 const project = ref<Project | null>(null);
@@ -337,6 +388,9 @@ async function runCreateMigration() {
   migrationError.value = '';
   try {
     migrationResult.value = await createMigration(projectId, migrationDescription.value.trim());
+    // 생성 성공 시 Migration 이력 탭으로 이동하고 패널 새로고침
+    activeTab.value = 'migrations';
+    await migrationPanelRef.value?.load();
   } catch (e: any) {
     migrationError.value = e.response?.data?.message ?? 'Migration 생성에 실패했습니다.';
   } finally {
@@ -585,7 +639,52 @@ onMounted(loadProject);
   white-space: nowrap;
 }
 
+/* ── 탭 바 ──────────────────────────────────────────────────── */
+.tab-bar {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.tab-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tab-btn:hover {
+  color: #2563eb;
+}
+
+.tab-btn.active {
+  color: #2563eb;
+  font-weight: 600;
+  border-bottom-color: #2563eb;
+}
+
 /* ── ERD 섹션 ───────────────────────────────────────────────── */
+.migrations-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .erd-section {
   display: flex;
   flex-direction: column;

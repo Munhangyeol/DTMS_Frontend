@@ -6,9 +6,30 @@
     <main class="page-main">
       <div class="page-header">
         <h1 class="page-title">Docs</h1>
+        <div class="page-header-right">
+          <select
+            v-if="workspaceStore.workspaces.length"
+            v-model="selectedWorkspaceId"
+            class="ws-select"
+            @change="loadDocs"
+          >
+            <option v-for="ws in workspaceStore.workspaces" :key="ws.workspaceId" :value="ws.workspaceId">
+              {{ ws.name }}
+            </option>
+          </select>
+          <button v-if="selectedWorkspaceId" class="btn-create" @click="openCreateModal">
+            + 문서 추가
+          </button>
+        </div>
       </div>
 
-      <div class="docs-layout">
+      <!-- 워크스페이스 없음 -->
+      <div v-if="!workspaceStore.isLoading && !workspaceStore.workspaces.length" class="empty-state">
+        <p class="empty-title">워크스페이스가 없습니다</p>
+        <p class="empty-sub">먼저 워크스페이스를 생성하세요</p>
+      </div>
+
+      <div v-else class="docs-layout">
 
         <!-- ── 사이드바 ── -->
         <nav class="settings-nav">
@@ -49,8 +70,14 @@
             </div>
           </div>
 
+          <!-- 에러 배너 -->
+          <div v-if="loadError" class="error-banner">
+            <span>{{ loadError }}</span>
+            <button class="retry-btn" @click="loadDocs">다시 시도</button>
+          </div>
+
           <!-- 로딩 -->
-          <div v-if="isLoading" class="loading-wrap">
+          <div v-else-if="isLoading" class="loading-wrap">
             <div class="spinner" />
             <p class="loading-text">Loading docs...</p>
           </div>
@@ -59,20 +86,32 @@
           <div v-else-if="filteredDocs.length" class="docs-grid">
             <article
               v-for="doc in filteredDocs"
-              :key="doc.id"
+              :key="doc.docId"
               class="doc-card"
               :data-tag="doc.tag"
             >
               <div class="card-header">
-                <span class="cat-tag" :data-tag="doc.tag">{{ doc.category }}</span>
+                <span class="cat-tag" :data-tag="doc.tag">{{ tagCategory(doc.tag) }}</span>
                 <span v-if="doc.isNew" class="new-badge">NEW</span>
+                <div class="card-menu">
+                  <button class="card-menu-btn" @click.stop="openEditModal(doc)" title="편집">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M11 2.5l2.5 2.5-7 7L4 13l.5-2.5 6.5-8z" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                  <button class="card-menu-btn danger" @click.stop="handleDelete(doc)" title="삭제">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M3 4h10M6 4V2h4v2M5 4v9h6V4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </div>
               </div>
               <div class="card-body">
                 <h2 class="card-title">{{ doc.title }}</h2>
                 <p class="card-desc">{{ doc.description }}</p>
               </div>
               <div class="card-footer">
-                <span class="footer-meta">{{ doc.readMinutes }} min read</span>
+                <span class="footer-meta">{{ doc.readTimeMinutes }} min read</span>
                 <span class="footer-meta">Updated {{ formatDate(doc.updatedAt) }}</span>
               </div>
             </article>
@@ -86,36 +125,95 @@
               </svg>
             </div>
             <p class="empty-title">No docs found</p>
-            <p class="empty-sub">Try a different keyword or category</p>
+            <p class="empty-sub">
+              {{ !selectedWorkspaceId ? '워크스페이스를 선택하세요' : 'Try a different keyword or category' }}
+            </p>
           </div>
 
         </div>
       </div>
     </main>
+
+    <!-- 문서 생성/편집 모달 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showDocModal" class="modal-overlay" @click.self="closeDocModal">
+          <div class="doc-modal">
+            <div class="modal-header">
+              <h3 class="modal-title">{{ editTarget ? '문서 편집' : '문서 추가' }}</h3>
+              <button class="modal-close" @click="closeDocModal">✕</button>
+            </div>
+            <div class="modal-body">
+              <div class="form-field">
+                <label class="field-label">제목 <span class="required">*</span></label>
+                <input v-model="docForm.title" class="field-input" placeholder="문서 제목" />
+              </div>
+              <div class="form-field">
+                <label class="field-label">설명 <span class="required">*</span></label>
+                <textarea v-model="docForm.description" class="field-input" rows="2" placeholder="문서에 대한 간략한 설명" />
+              </div>
+              <div class="form-field">
+                <label class="field-label">카테고리</label>
+                <div class="tag-pills">
+                  <button
+                    v-for="t in docTags"
+                    :key="t.value"
+                    class="tag-pill"
+                    :class="{ active: docForm.tag === t.value }"
+                    @click="docForm.tag = t.value"
+                  >
+                    {{ t.label }}
+                  </button>
+                </div>
+              </div>
+              <div class="form-field">
+                <label class="field-label">내용</label>
+                <textarea v-model="docForm.content" class="field-input content-field" rows="5" placeholder="마크다운 형식으로 작성하세요..." />
+              </div>
+              <div v-if="docFormError" class="inline-error">{{ docFormError }}</div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn-ghost" @click="closeDocModal">취소</button>
+              <button
+                class="btn-save"
+                :disabled="isSaving || !docForm.title.trim()"
+                @click="saveDoc"
+              >
+                <span v-if="isSaving" class="mini-spinner" />
+                <span v-else>{{ editTarget ? '저장' : '추가' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import AppHeader from "../components/AppHeader.vue";
+import { useWorkspaceStore } from "../stores/workspace";
+import {
+  fetchDocs,
+  createDoc,
+  updateDoc,
+  deleteDoc,
+  type Doc,
+  type DocTag,
+  type CreateDocPayload,
+} from "../api/dtmsApi";
 
-interface DocItem {
-  id: number;
-  title: string;
-  description: string;
-  category: string;
-  tag: "getting-started" | "migration" | "guideline" | "security";
-  readMinutes: number;
-  updatedAt: string;
-  isNew?: boolean;
-}
+const workspaceStore = useWorkspaceStore();
 
-const docs = ref<DocItem[]>([]);
+const docs = ref<Doc[]>([]);
 const searchQuery = ref("");
-const filterTag = ref<"all" | DocItem["tag"]>("all");
-const isLoading = ref(true);
+const filterTag = ref<"all" | DocTag>("all");
+const isLoading = ref(false);
+const loadError = ref<string | null>(null);
+const selectedWorkspaceId = ref<number | null>(null);
 
-const tags: { value: "all" | DocItem["tag"]; label: string; icon: string }[] = [
+const tags: { value: "all" | DocTag; label: string; icon: string }[] = [
   {
     value: "all",
     label: "All Docs",
@@ -143,6 +241,17 @@ const tags: { value: "all" | DocItem["tag"]; label: string; icon: string }[] = [
   },
 ];
 
+const docTags: { value: DocTag; label: string }[] = [
+  { value: "getting-started", label: "시작하기" },
+  { value: "migration", label: "마이그레이션" },
+  { value: "guideline", label: "운영 가이드" },
+  { value: "security", label: "보안/권한" },
+];
+
+const tagCategory = (tag: DocTag) => {
+  return docTags.find((t) => t.value === tag)?.label ?? tag;
+};
+
 const currentTagLabel = computed(
   () => tags.find((t) => t.value === filterTag.value)?.label ?? "All Docs"
 );
@@ -164,56 +273,97 @@ const filteredDocs = computed(() => {
   });
 });
 
-const loadDocs = () => {
+async function loadDocs() {
+  if (!selectedWorkspaceId.value) return;
   isLoading.value = true;
+  loadError.value = null;
+  try {
+    docs.value = await fetchDocs(selectedWorkspaceId.value);
+  } catch (e: any) {
+    loadError.value = e.response?.data?.message ?? "문서를 불러오지 못했습니다.";
+  } finally {
+    isLoading.value = false;
+  }
+}
 
-  // TODO: 실제 API 연동
-  docs.value = [
-    {
-      id: 1,
-      title: "MOEUM 빠른 시작: 첫 프로젝트 & 워크스페이스 생성",
-      description:
-        "신규 팀원이 10분 안에 프로젝트를 생성하고 DB 스키마를 등록할 수 있도록 돕는 온보딩 가이드입니다.",
-      category: "시작하기",
-      tag: "getting-started",
-      readMinutes: 8,
-      updatedAt: "2025-11-30",
-      isNew: true,
-    },
-    {
-      id: 2,
-      title: "운영/스테이징/개발 환경별 스키마 전략",
-      description:
-        "환경별로 스키마를 어떻게 분리/관리할지, 브랜치 전략과 함께 정리된 베스트 프랙티스입니다.",
-      category: "운영 가이드",
-      tag: "guideline",
-      readMinutes: 12,
-      updatedAt: "2025-11-29",
-    },
-    {
-      id: 3,
-      title: "DB 마이그레이션 플로우: Diff → 리뷰 → 배포",
-      description:
-        "DDL 변경 사항을 안전하게 배포하기 위한 리뷰 플로우, 승인 정책, 롤백 전략을 다룹니다.",
-      category: "마이그레이션",
-      tag: "migration",
-      readMinutes: 15,
-      updatedAt: "2025-11-28",
-    },
-    {
-      id: 4,
-      title: "권한/역할 설계: DBA, Developer, Viewer",
-      description:
-        "워크스페이스 권한 설계, 프로젝트 단위 접근 제어, 감사 로그 활용 방법을 포함한 보안 가이드입니다.",
-      category: "보안/권한",
-      tag: "security",
-      readMinutes: 10,
-      updatedAt: "2025-11-27",
-    },
-  ];
+// ── 문서 CRUD ─────────────────────────────────────────────────
+const showDocModal = ref(false);
+const editTarget = ref<Doc | null>(null);
+const isSaving = ref(false);
+const docFormError = ref("");
 
-  isLoading.value = false;
-};
+const docForm = ref<{ title: string; description: string; tag: DocTag; content: string }>({
+  title: "",
+  description: "",
+  tag: "getting-started",
+  content: "",
+});
+
+function openCreateModal() {
+  editTarget.value = null;
+  docForm.value = { title: "", description: "", tag: "getting-started", content: "" };
+  docFormError.value = "";
+  showDocModal.value = true;
+}
+
+function openEditModal(doc: Doc) {
+  editTarget.value = doc;
+  docForm.value = {
+    title: doc.title,
+    description: doc.description,
+    tag: doc.tag,
+    content: "",
+  };
+  docFormError.value = "";
+  showDocModal.value = true;
+}
+
+function closeDocModal() {
+  showDocModal.value = false;
+}
+
+async function saveDoc() {
+  if (!selectedWorkspaceId.value || !docForm.value.title.trim()) return;
+  isSaving.value = true;
+  docFormError.value = "";
+  try {
+    if (editTarget.value) {
+      const updated = await updateDoc(selectedWorkspaceId.value, editTarget.value.docId, {
+        title: docForm.value.title,
+        description: docForm.value.description,
+        tag: docForm.value.tag,
+        content: docForm.value.content,
+      });
+      const idx = docs.value.findIndex((d) => d.docId === editTarget.value!.docId);
+      if (idx !== -1) docs.value.splice(idx, 1, updated);
+    } else {
+      const payload: CreateDocPayload = {
+        title: docForm.value.title,
+        description: docForm.value.description,
+        tag: docForm.value.tag,
+        content: docForm.value.content,
+      };
+      const created = await createDoc(selectedWorkspaceId.value, payload);
+      docs.value.unshift(created);
+    }
+    closeDocModal();
+  } catch (e: any) {
+    docFormError.value = e.response?.data?.message ?? "저장에 실패했습니다.";
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+async function handleDelete(doc: Doc) {
+  if (!selectedWorkspaceId.value) return;
+  if (!confirm(`"${doc.title}" 문서를 삭제하시겠습니까?`)) return;
+  try {
+    await deleteDoc(selectedWorkspaceId.value, doc.docId);
+    docs.value = docs.value.filter((d) => d.docId !== doc.docId);
+  } catch (e: any) {
+    alert(e.response?.data?.message ?? "삭제에 실패했습니다.");
+  }
+}
 
 const formatDate = (value: string) => {
   if (!value) return "-";
@@ -222,11 +372,21 @@ const formatDate = (value: string) => {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 
-onMounted(loadDocs);
+watch(selectedWorkspaceId, () => {
+  if (selectedWorkspaceId.value) loadDocs();
+});
+
+onMounted(async () => {
+  await workspaceStore.loadWorkspaces();
+  if (workspaceStore.workspaces.length) {
+    selectedWorkspaceId.value = workspaceStore.workspaces[0]?.workspaceId ?? null;
+    await loadDocs();
+  }
+});
 </script>
 
 <style scoped>
-/* ── 기본 ───────────────────────────────────────────────── */
+/* ── 기본 ───────────────────────────────────────────────────── */
 .page {
   min-height: 100vh;
   background: #ffffff;
@@ -241,9 +401,13 @@ onMounted(loadDocs);
   padding: 32px 24px 60px;
 }
 
-/* ── 페이지 헤더 ────────────────────────────────────────── */
+/* ── 페이지 헤더 ────────────────────────────────────────────── */
 .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 28px;
+  gap: 12px;
 }
 
 .page-title {
@@ -254,7 +418,77 @@ onMounted(loadDocs);
   color: #0f172a;
 }
 
-/* ── 2단 레이아웃 ────────────────────────────────────────── */
+.page-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ws-select {
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.82rem;
+  outline: none;
+  cursor: pointer;
+  max-width: 220px;
+  transition: border-color 0.12s ease;
+}
+
+.ws-select:focus {
+  border-color: #2563eb;
+}
+
+.btn-create {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease;
+}
+
+.btn-create:hover {
+  background: #dbeafe;
+}
+
+/* ── 에러 배너 ── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.84rem;
+  color: #b91c1c;
+}
+
+.retry-btn {
+  border: 1px solid #f87171;
+  background: transparent;
+  color: #b91c1c;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.retry-btn:hover {
+  background: #fee2e2;
+}
+
+/* ── 2단 레이아웃 ────────────────────────────────────────────── */
 .docs-layout {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -262,12 +496,11 @@ onMounted(loadDocs);
   align-items: start;
 }
 
-/* ── 사이드바 ───────────────────────────────────────────── */
+/* ── 사이드바 ───────────────────────────────────────────────── */
 .settings-nav {
   position: sticky;
   top: 80px;
 }
-
 
 .nav-list {
   list-style: none;
@@ -337,12 +570,11 @@ onMounted(loadDocs);
   color: #2563eb;
 }
 
-/* ── 콘텐츠 영역 ─────────────────────────────────────────── */
+/* ── 콘텐츠 영역 ─────────────────────────────────────────────── */
 .docs-content {
   min-width: 0;
 }
 
-/* ── 콘텐츠 헤더 ────────────────────────────────────────── */
 .content-header {
   display: flex;
   justify-content: space-between;
@@ -392,7 +624,7 @@ onMounted(loadDocs);
   border-color: #2563eb;
 }
 
-/* ── 로딩 ───────────────────────────────────────────────── */
+/* ── 로딩 ───────────────────────────────────────────────────── */
 .loading-wrap {
   display: flex;
   flex-direction: column;
@@ -420,14 +652,14 @@ onMounted(loadDocs);
   color: #6b7280;
 }
 
-/* ── 문서 그리드 ────────────────────────────────────────── */
+/* ── 문서 그리드 ────────────────────────────────────────────── */
 .docs-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 14px;
 }
 
-/* ── 문서 카드 ──────────────────────────────────────────── */
+/* ── 문서 카드 ──────────────────────────────────────────────── */
 .doc-card {
   background: #ffffff;
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -458,7 +690,7 @@ onMounted(loadDocs);
 .card-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
@@ -484,6 +716,47 @@ onMounted(loadDocs);
   border: 1px solid #fde68a;
   padding: 1px 6px;
   border-radius: 4px;
+}
+
+.card-menu {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.doc-card:hover .card-menu {
+  opacity: 1;
+}
+
+.card-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.card-menu-btn:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.card-menu-btn.danger:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.card-menu-btn svg {
+  width: 13px;
+  height: 13px;
 }
 
 .card-body {
@@ -520,7 +793,7 @@ onMounted(loadDocs);
   color: #9ca3af;
 }
 
-/* ── 빈 상태 ────────────────────────────────────────────── */
+/* ── 빈 상태 ────────────────────────────────────────────────── */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -555,7 +828,219 @@ onMounted(loadDocs);
   color: #6b7280;
 }
 
-/* ── 반응형 ─────────────────────────────────────────────── */
+/* ── 모달 ────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.doc-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.modal-close {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.modal-close:hover {
+  color: #374151;
+  background: #f3f4f6;
+}
+
+.modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.required {
+  color: #ef4444;
+}
+
+.field-input {
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.field-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.content-field {
+  font-family: "Fira Code", "Cascadia Code", monospace;
+  font-size: 0.8rem;
+}
+
+.tag-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-pill {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  font-size: 0.78rem;
+  cursor: pointer;
+  color: #4b5563;
+  transition: all 0.12s ease;
+}
+
+.tag-pill:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.tag-pill.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.inline-error {
+  font-size: 0.78rem;
+  color: #dc2626;
+  padding: 6px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+}
+
+.btn-ghost {
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: transparent;
+  padding: 8px 16px;
+  font-size: 0.84rem;
+  cursor: pointer;
+  color: #6b7280;
+  transition: all 0.12s ease;
+}
+
+.btn-ghost:hover {
+  border-color: #d1d5db;
+  color: #374151;
+}
+
+.btn-save {
+  border-radius: 8px;
+  border: none;
+  background: #1d4ed8;
+  padding: 8px 18px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.12s ease;
+}
+
+.btn-save:hover:not(:disabled) {
+  background: #1e40af;
+}
+
+.btn-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mini-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.15s ease;
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+/* ── 반응형 ─────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .docs-layout {
     grid-template-columns: 1fr;
@@ -598,6 +1083,11 @@ onMounted(loadDocs);
 
   .search-input {
     width: 100%;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

@@ -344,3 +344,62 @@ export async function applyMigration(
 ): Promise<void> {
   await api.post(`/projects/${projectId}/migrations/${migrationId}/apply`);
 }
+
+// ===== Docs API =====
+
+export type DocTag = 'getting-started' | 'migration' | 'guideline' | 'security';
+
+export interface Doc {
+  docId: number;
+  workspaceId: number;
+  title: string;
+  description: string;
+  tag: DocTag;
+  readTimeMinutes: number;
+  isNew?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateDocPayload {
+  title: string;
+  description: string;
+  tag: DocTag;
+  content: string;
+}
+
+export interface UpdateDocPayload {
+  title?: string;
+  description?: string;
+  tag?: DocTag;
+  content?: string;
+}
+
+export async function fetchDocs(
+  workspaceId: number,
+  params?: { tag?: DocTag; q?: string },
+): Promise<Doc[]> {
+  const res = await api.get(`/workspaces/${workspaceId}/docs`, { params });
+  return (res.data ?? []) as Doc[];
+}
+
+export async function createDoc(
+  workspaceId: number,
+  payload: CreateDocPayload,
+): Promise<Doc> {
+  const res = await api.post(`/workspaces/${workspaceId}/docs`, payload);
+  return res.data as Doc;
+}
+
+export async function updateDoc(
+  workspaceId: number,
+  docId: number,
+  payload: UpdateDocPayload,
+): Promise<Doc> {
+  const res = await api.put(`/workspaces/${workspaceId}/docs/${docId}`, payload);
+  return res.data as Doc;
+}
+
+export async function deleteDoc(workspaceId: number, docId: number): Promise<void> {
+  await api.delete(`/workspaces/${workspaceId}/docs/${docId}`);
+}

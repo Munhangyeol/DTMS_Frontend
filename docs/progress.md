@@ -12,8 +12,8 @@
 | Phase 2 | Workspace 기능 완성 | 🟢 완료 (API 연동, 스토어, 생성 모달) |
 | Phase 3 | Project 기능 완성 | 🟢 완료 (API 연동, 스토어, 편집/삭제) |
 | Phase 4 | ERD 핵심 기능 완성 | 🟢 완료 (fetchProject, updateErd, previewDdl, testConnection, Migration 생성) |
-| Phase 5 | Migration 워크플로우 | 🔴 미시작 |
-| Phase 6 | Docs / Settings 완성 | 🟡 UI 완성, API 미연동 |
+| Phase 5 | Migration 워크플로우 | 🟢 완료 (MigrationPanel, 이력 탭, 승인/적용 플로우) |
+| Phase 6 | Docs / Settings 완성 | 🟢 완료 (Docs API 연동 + CRUD, Settings API 연동) |
 
 ---
 
@@ -106,16 +106,33 @@
 
 ---
 
-## 미구현 기능 (Phase 5)
+### MigrationPanel (`/projects/:id` Migration 이력 탭)
 
-### Migration 워크플로우
+- [x] `MigrationPanel.vue` 신규 생성 — fetchMigrations 이력 조회
+- [x] 상태 필터 탭 (전체 / PENDING / APPROVED / APPLIED)
+- [x] 위험도 배지 (LOW / MEDIUM / HIGH) + riskDetails 표시
+- [x] 스크립트 details (접기/펼치기)
+- [x] PENDING → 승인 버튼 (approveMigration API)
+- [x] APPROVED → DB 적용 버튼 (applyMigration API, 확인 다이얼로그)
+- [x] Migration 생성 성공 시 이력 탭 자동 전환 + 패널 새로고침
+- [x] ProjectDetailView 에 ERD / Migration 이력 탭 바 추가
 
-- [ ] ERD 변경 → diff 계산 → ALTER 스크립트 생성
-- [ ] Migration 미리보기 (생성된 DDL 확인)
-- [ ] 위험도 분석 표시 (데이터 손실 가능성 등)
-- [ ] 승인 워크플로우 (자동 / 수동 분기)
-- [ ] Migration 이력 목록 조회
-- [ ] Migration 적용 실행
+### DocsView (`/docs`)
+
+- [x] `GET /workspaces/:id/docs` 실제 API 연동 (목 데이터 제거)
+- [x] 워크스페이스 선택 드롭다운 (페이지 헤더)
+- [x] 문서 생성 모달 (`POST /workspaces/:id/docs`)
+- [x] 문서 편집 (`PUT /workspaces/:id/docs/:docId`)
+- [x] 문서 삭제 (`DELETE /workspaces/:id/docs/:docId`)
+- [x] 카드 hover 시 편집/삭제 버튼 표시
+
+### SettingsView (`/settings`)
+
+- [x] 계정 정보 getCurrentUser()로 자동 로드
+- [x] 이름 변경 저장 (localStorage 세션 업데이트)
+- [x] 기본 워크스페이스 선택 저장 (localStorage preferences)
+- [x] 워크스페이스 목록 실제 API 연동 (useWorkspaceStore)
+- [x] 워크스페이스 설정 저장 (updateWorkspace API — 이름/설명/환경/승인정책)
 
 ---
 
@@ -150,3 +167,5 @@
 | 2026-03-04 | Phase 2 완료 — Workspace API 연동, stores/workspace.ts, WorkspaceFormModal.vue 생성 |
 | 2026-03-06 | Phase 3 완료 — Project API 연동, stores/project.ts 생성, 편집/삭제 기능, ProjectFormModal 리디자인 |
 | 2026-03-06 | Phase 4 완료 — fetchProject 연동, ERD 저장, DDL 미리보기 모달, DB 연결 테스트, Migration 생성 모달, dtmsApi.ts에 Migration API 추가 |
+| 2026-03-08 | Phase 5 완료 — MigrationPanel.vue 생성, 이력 조회/승인/적용 플로우, ProjectDetailView 탭 바 추가 |
+| 2026-03-08 | Phase 6 완료 — Docs API 연동 + CRUD, dtmsApi.ts Docs 타입/함수 추가, SettingsView 계정 정보 + 워크스페이스 설정 API 연동 |

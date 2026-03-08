@@ -103,14 +103,31 @@
                     />
                   </td>
                   <td class="col-type-cell">
-                    <input
-                      v-model="col.type"
-                      class="col-type-input"
-                      @change="emitChange"
-                    />
+                    <div class="type-wrap">
+                      <select
+                        :value="getBaseType(col.type)"
+                        class="col-type-select"
+                        @change="onTypeChange(col, $event)"
+                        @mousedown.stop
+                      >
+                        <option v-for="t in COL_TYPES" :key="t" :value="t">{{ t }}</option>
+                      </select>
+                      <input
+                        v-if="needsLength(col.type)"
+                        :value="col.length ?? 255"
+                        type="number"
+                        min="1"
+                        class="col-len-input"
+                        @change="onLengthChange(col, $event)"
+                        @mousedown.stop
+                      />
+                    </div>
                   </td>
-                  <td class="pk-cell">
-                    <span v-if="col.primaryKey" class="pk-badge">PK</span>
+                  <td class="pk-cell" title="클릭하여 PK 토글" @mousedown.stop @click.stop="togglePk(col)">
+                    <span class="pk-badge" :class="{ active: col.primaryKey }">PK</span>
+                  </td>
+                  <td class="del-cell" @mousedown.stop>
+                    <button class="del-col-btn" title="컬럼 삭제" @click.stop="removeColumn(table, col)">✕</button>
                   </td>
                 </tr>
               </tbody>
@@ -445,13 +462,62 @@ const addColumn = (table: any) => {
   const col: any = {
     id: "col_" + Date.now() + "_" + Math.random(),
     name: "new_column",
-    type: "VARCHAR(255)",
-    nullable: false,
+    type: "VARCHAR",
+    length: 255,
+    nullable: true,
     primaryKey: false,
   };
   table.columns.push(col);
   emitChange();
 };
+
+const COL_TYPES = [
+  'VARCHAR', 'CHAR', 'TEXT',
+  'INT', 'BIGINT', 'SMALLINT', 'TINYINT',
+  'DECIMAL', 'FLOAT', 'DOUBLE',
+  'BOOLEAN',
+  'DATE', 'DATETIME', 'TIMESTAMP',
+  'JSON', 'BLOB',
+] as const;
+
+function getBaseType(type: string): string {
+  // 하위호환: 'VARCHAR(255)' → 'VARCHAR'
+  const m = type?.match(/^([A-Za-z_]+)/);
+  return m ? (m[1] ?? 'VARCHAR').toUpperCase() : (type ?? 'VARCHAR');
+}
+
+function needsLength(type: string): boolean {
+  const base = getBaseType(type);
+  return base === 'VARCHAR' || base === 'CHAR';
+}
+
+function onTypeChange(col: any, e: Event) {
+  const newType = (e.target as HTMLSelectElement).value;
+  col.type = newType;
+  if (needsLength(newType)) {
+    if (!col.length) col.length = 255;
+  } else {
+    col.length = null;
+  }
+  emitChange();
+}
+
+function onLengthChange(col: any, e: Event) {
+  const val = parseInt((e.target as HTMLInputElement).value, 10);
+  col.length = isNaN(val) ? null : val;
+  emitChange();
+}
+
+function togglePk(col: any) {
+  col.primaryKey = !col.primaryKey;
+  emitChange();
+}
+
+function removeColumn(table: any, col: any) {
+  const idx = table.columns.indexOf(col);
+  if (idx !== -1) table.columns.splice(idx, 1);
+  emitChange();
+}
 
 // ===== 관계 생성 모달 상태 =====
 const showRelationModal = ref(false);
@@ -591,7 +657,7 @@ const onRelationClick = (id: string) => {
 };
 
 // ===== 관계선 좌표 계산 =====
-const TABLE_WIDTH = 320; // .table-node width와 거의 맞춤
+const TABLE_WIDTH = 340; // .table-node width와 거의 맞춤
 const HEADER_HEIGHT = 28;
 const ROW_HEIGHT = 26;
 
@@ -853,7 +919,7 @@ const relationLines = computed(() => {
 .table-node {
   position: absolute;
   z-index: 2;
-  width: 320px;
+  width: 340px;
   background: #ffffff;
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 8px;
@@ -909,16 +975,17 @@ const relationLines = computed(() => {
 
 .col-name-cell,
 .col-type-cell,
-.pk-cell {
-  padding: 3px 4px;
+.pk-cell,
+.del-cell {
+  padding: 3px 2px;
 }
 
-.col-name-cell  { width: auto; }
-.col-type-cell  { width: 120px; }
-.pk-cell        { width: 40px; text-align: right; white-space: nowrap; }
+.col-name-cell  { width: auto; min-width: 60px; }
+.col-type-cell  { width: 140px; }
+.pk-cell        { width: 28px; text-align: center; cursor: pointer; }
+.del-cell       { width: 20px; text-align: center; }
 
-.col-name-input,
-.col-type-input {
+.col-name-input {
   width: 100%;
   border: none;
   outline: none;
@@ -929,26 +996,90 @@ const relationLines = computed(() => {
   color: #111827;
 }
 
-.col-type-input {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* ── 타입 셀 ────────────────────────────────────────────── */
+.type-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.col-type-select {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-bottom: 1px dashed #e5e7eb;
+  background: transparent;
+  font-size: 11px;
   color: #6b7280;
+  outline: none;
+  cursor: pointer;
+  padding: 0 1px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.col-len-input {
+  width: 34px;
+  border: none;
+  border-bottom: 1px dashed #e5e7eb;
+  background: transparent;
+  font-size: 10px;
+  color: #9ca3af;
+  outline: none;
+  text-align: right;
+  padding: 0;
+  /* spinner 숨김 */
+  -moz-appearance: textfield;
+}
+.col-len-input::-webkit-outer-spin-button,
+.col-len-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
 }
 
 /* ── PK 뱃지 ────────────────────────────────────────────── */
+.pk-cell:hover .pk-badge:not(.active) {
+  opacity: 0.5;
+}
+
 .pk-badge {
-  font-size: 10px;
-  background: rgba(37, 99, 235, 0.12);
-  color: #2563eb;
-  border: 1px solid rgba(37, 99, 235, 0.25);
+  font-size: 9px;
   border-radius: 3px;
-  padding: 0 4px;
-  height: 16px;
+  padding: 0 3px;
+  height: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: all 0.12s ease;
+  border: 1px dashed #d1d5db;
+  color: #d1d5db;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pk-badge.active {
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.3);
+}
+
+/* ── 컬럼 삭제 버튼 ─────────────────────────────────────── */
+.del-col-btn {
+  border: none;
+  background: transparent;
+  color: #d1d5db;
+  font-size: 9px;
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 2px;
+  transition: color 0.1s ease, background 0.1s ease;
+  line-height: 1;
+}
+
+.del-col-btn:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
 }
 
 /* ── 컬럼 추가 버튼 ─────────────────────────────────────── */
