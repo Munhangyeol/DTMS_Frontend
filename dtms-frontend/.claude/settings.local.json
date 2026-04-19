@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs cat:*)",
+      "Bash(redis-cli ping:*)",
+      "Bash(powershell.exe:*)",
+      "Bash(xargs grep:*)",
+      "Bash(mysql:*)",
+      "Bash(curl:*)",
+      "Bash(nc:*)",
+      "Bash(npm run:*)",
+      "Bash(git:*)"
+    ]
+  }
+}

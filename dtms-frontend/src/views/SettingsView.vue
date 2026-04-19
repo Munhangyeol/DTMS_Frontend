@@ -242,6 +242,121 @@
             </div>
           </section>
 
+          <!-- ⑤ API Keys -->
+          <section v-else-if="activeSection === 'api-keys'" class="settings-section">
+            <div class="section-head">
+              <div class="section-head-left">
+                <h2 class="section-title">API Keys</h2>
+                <p class="section-desc">외부 서비스가 DTMS에 자동 등록할 때 사용하는 API Key를 관리합니다.</p>
+              </div>
+              <select
+                class="head-select"
+                v-model="apiKeysWorkspaceId"
+                @change="onApiKeysWorkspaceChange"
+              >
+                <option v-if="!workspaceStore.workspaces.length" :value="null">워크스페이스 없음</option>
+                <option
+                  v-for="ws in workspaceStore.workspaces"
+                  :key="ws.workspaceId"
+                  :value="ws.workspaceId"
+                >
+                  {{ ws.name }}
+                </option>
+              </select>
+            </div>
+            <div class="section-divider" />
+
+            <!-- 새로 발급된 키 1회 표시 -->
+            <div v-if="newlyCreatedKey" class="apikey-reveal">
+              <div class="apikey-reveal-header">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="apikey-reveal-icon"><path d="M8 1v8M5 6l3 3 3-3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke-linecap="round"/></svg>
+                <span class="apikey-reveal-title">API Key가 발급되었습니다</span>
+              </div>
+              <p class="apikey-reveal-warn">이 값은 지금만 확인할 수 있습니다. 복사해서 안전한 곳에 보관하세요.</p>
+              <div class="apikey-reveal-row">
+                <code class="apikey-reveal-value">{{ newlyCreatedKey.keyValue }}</code>
+                <button
+                  class="btn-copy"
+                  :class="{ copied: copiedKeyId === newlyCreatedKey.id }"
+                  @click="copyKey(newlyCreatedKey!.keyValue, newlyCreatedKey!.id)"
+                >
+                  {{ copiedKeyId === newlyCreatedKey.id ? '복사됨' : '복사' }}
+                </button>
+              </div>
+              <button class="apikey-reveal-dismiss" @click="newlyCreatedKey = null">닫기</button>
+            </div>
+
+            <div class="section-body">
+              <!-- 발급 폼 -->
+              <div class="apikey-create-form">
+                <input
+                  class="field-input apikey-name-input"
+                  v-model="newKeyName"
+                  placeholder="API Key 이름 (예: order-service-key)"
+                  @keyup.enter="handleCreateKey"
+                />
+                <button
+                  class="btn-save"
+                  type="button"
+                  :disabled="!newKeyName.trim() || isCreatingKey || !apiKeysWorkspaceId"
+                  @click="handleCreateKey"
+                >
+                  <span v-if="isCreatingKey" class="mini-spinner dark" />
+                  <span v-else>새 API Key 발급</span>
+                </button>
+              </div>
+              <div v-if="createKeyError" class="save-msg error">{{ createKeyError }}</div>
+
+              <div class="section-divider" style="margin: 4px 0;" />
+
+              <!-- 키 목록 -->
+              <div v-if="apiKeysLoading" class="section-loading">
+                <div class="spinner" />
+              </div>
+              <div v-else-if="apiKeysError" class="save-msg error">{{ apiKeysError }}</div>
+              <div v-else-if="!apiKeys.length" class="empty-hint">발급된 API Key가 없습니다.</div>
+              <table v-else class="apikey-table">
+                <thead>
+                  <tr>
+                    <th>이름</th>
+                    <th>키값</th>
+                    <th>생성일</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="key in apiKeys" :key="key.id">
+                    <td class="apikey-name">{{ key.name }}</td>
+                    <td class="apikey-value">
+                      <code>{{ maskKey(key.keyValue) }}</code>
+                    </td>
+                    <td class="apikey-date">{{ new Date(key.createdAt).toLocaleDateString('ko-KR') }}</td>
+                    <td class="apikey-actions">
+                      <button
+                        class="btn-copy-sm"
+                        :class="{ copied: copiedKeyId === key.id }"
+                        @click="copyKey(key.keyValue, key.id)"
+                      >
+                        {{ copiedKeyId === key.id ? '복사됨' : '복사' }}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- 사용 방법 안내 -->
+              <div class="apikey-usage">
+                <p class="apikey-usage-title">사용 방법 (application.yml)</p>
+                <pre class="apikey-usage-code">moeum:
+  enabled: true
+  server-url: http://localhost:8080
+  api-key: &lt;발급된 API Key&gt;
+  workspace-key: &lt;워크스페이스 이름&gt;
+  project-key: &lt;프로젝트 이름&gt;</pre>
+              </div>
+            </div>
+          </section>
+
         </div>
       </div>
     </main>
@@ -252,10 +367,17 @@
 import { onMounted, ref, watch } from "vue";
 import AppHeader from "../components/AppHeader.vue";
 import { useWorkspaceStore } from "../stores/workspace";
-import { updateWorkspace, type WorkspaceEnvironment, type ApprovalPolicy } from "../api/dtmsApi";
+import {
+  updateWorkspace,
+  fetchApiKeys,
+  createApiKey,
+  type WorkspaceEnvironment,
+  type ApprovalPolicy,
+  type ApiKey,
+} from "../api/dtmsApi";
 import { getCurrentUser } from "../auth";
 
-type SectionKey = "account" | "workspace" | "migration" | "notifications";
+type SectionKey = "account" | "workspace" | "migration" | "notifications" | "api-keys";
 
 const workspaceStore = useWorkspaceStore();
 const activeSection = ref<SectionKey>("account");
@@ -390,6 +512,82 @@ const notifications = ref({
   onDeployed: true,
 });
 
+// ── API Keys ─────────────────────────────────────────────────
+const apiKeysWorkspaceId = ref<number | null>(null);
+const apiKeys = ref<ApiKey[]>([]);
+const apiKeysLoading = ref(false);
+const apiKeysError = ref("");
+const newKeyName = ref("");
+const isCreatingKey = ref(false);
+const createKeyError = ref("");
+const newlyCreatedKey = ref<ApiKey | null>(null);
+const copiedKeyId = ref<number | null>(null);
+
+async function loadApiKeys() {
+  if (!apiKeysWorkspaceId.value) return;
+  apiKeysLoading.value = true;
+  apiKeysError.value = "";
+  try {
+    apiKeys.value = await fetchApiKeys(apiKeysWorkspaceId.value);
+  } catch (e: any) {
+    apiKeysError.value = e.response?.data?.message ?? "API Key 목록을 불러오지 못했습니다.";
+  } finally {
+    apiKeysLoading.value = false;
+  }
+}
+
+function onApiKeysWorkspaceChange() {
+  apiKeys.value = [];
+  newlyCreatedKey.value = null;
+  newKeyName.value = "";
+  createKeyError.value = "";
+  loadApiKeys();
+}
+
+async function handleCreateKey() {
+  if (!apiKeysWorkspaceId.value || !newKeyName.value.trim()) return;
+  isCreatingKey.value = true;
+  createKeyError.value = "";
+  try {
+    const created = await createApiKey(apiKeysWorkspaceId.value, { name: newKeyName.value.trim() });
+    newlyCreatedKey.value = created;
+    newKeyName.value = "";
+    await loadApiKeys();
+  } catch (e: any) {
+    createKeyError.value = e.response?.data?.message ?? "API Key 생성에 실패했습니다.";
+  } finally {
+    isCreatingKey.value = false;
+  }
+}
+
+function maskKey(key: string): string {
+  if (key.length <= 12) return key;
+  return key.slice(0, 10) + "..." + key.slice(-4);
+}
+
+async function copyKey(text: string, id: number) {
+  try {
+    await navigator.clipboard.writeText(text);
+    copiedKeyId.value = id;
+    setTimeout(() => { copiedKeyId.value = null; }, 2000);
+  } catch {}
+}
+
+watch(
+  () => workspaceStore.workspaces,
+  (list) => {
+    if (list.length && !apiKeysWorkspaceId.value) {
+      apiKeysWorkspaceId.value = list[0]?.workspaceId ?? null;
+    }
+  },
+);
+
+watch(activeSection, (sec) => {
+  if (sec === "api-keys" && apiKeysWorkspaceId.value && !apiKeys.value.length) {
+    loadApiKeys();
+  }
+});
+
 const navItems: { key: SectionKey; label: string; icon: string }[] = [
   {
     key: "account",
@@ -411,6 +609,11 @@ const navItems: { key: SectionKey; label: string; icon: string }[] = [
     label: "알림",
     icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2a5 5 0 015 5c0 3 1 4 1 4H2s1-1 1-4a5 5 0 015-5z"/><path d="M6.5 13a1.5 1.5 0 003 0" stroke-linecap="round"/></svg>`,
   },
+  {
+    key: "api-keys",
+    label: "API Keys",
+    icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="10" r="3.5"/><path d="M9 7l5-5M12 2l2 2M10 4l2 2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  },
 ];
 
 onMounted(async () => {
@@ -418,9 +621,15 @@ onMounted(async () => {
   if (!workspaceStore.workspaces.length) {
     await workspaceStore.loadWorkspaces();
   }
-  if (workspaceStore.workspaces.length && !selectedWorkspaceId.value) {
-    selectedWorkspaceId.value = workspaceStore.workspaces[0]?.workspaceId ?? null;
-    onWorkspaceChange();
+  if (workspaceStore.workspaces.length) {
+    const firstId = workspaceStore.workspaces[0]?.workspaceId ?? null;
+    if (!selectedWorkspaceId.value) {
+      selectedWorkspaceId.value = firstId;
+      onWorkspaceChange();
+    }
+    if (!apiKeysWorkspaceId.value) {
+      apiKeysWorkspaceId.value = firstId;
+    }
   }
 });
 </script>
@@ -876,5 +1085,187 @@ onMounted(async () => {
     width: 100%;
     max-width: 100%;
   }
+}
+
+/* ── API Keys ────────────────────────────────────────────────── */
+.apikey-reveal {
+  margin: 0 24px 0;
+  padding: 14px 16px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+.apikey-reveal-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.apikey-reveal-icon {
+  width: 15px;
+  height: 15px;
+  color: #15803d;
+  flex-shrink: 0;
+}
+
+.apikey-reveal-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.apikey-reveal-warn {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  color: #166534;
+}
+
+.apikey-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.apikey-reveal-value {
+  flex: 1;
+  min-width: 0;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  border-radius: 5px;
+  padding: 6px 10px;
+  word-break: break-all;
+  color: #14532d;
+}
+
+.apikey-reveal-dismiss {
+  display: block;
+  margin-top: 10px;
+  background: none;
+  border: none;
+  font-size: 0.78rem;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.apikey-create-form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.apikey-name-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.apikey-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.apikey-table th {
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #6b7280;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.apikey-table td {
+  padding: 10px 10px;
+  border-bottom: 1px solid #f9fafb;
+  vertical-align: middle;
+}
+
+.apikey-name {
+  font-weight: 500;
+  color: #111827;
+}
+
+.apikey-value code {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  background: #f3f4f6;
+  border-radius: 4px;
+  padding: 2px 7px;
+  color: #374151;
+}
+
+.apikey-date {
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.apikey-actions {
+  text-align: right;
+}
+
+.btn-copy,
+.btn-copy-sm {
+  border-radius: 5px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  white-space: nowrap;
+}
+
+.btn-copy {
+  padding: 6px 14px;
+  font-size: 0.8rem;
+}
+
+.btn-copy:hover,
+.btn-copy-sm:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.btn-copy.copied,
+.btn-copy-sm.copied {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.apikey-usage {
+  margin-top: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.apikey-usage-title {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.apikey-usage-code {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  color: #1e293b;
+  background: #f8fafc;
+  line-height: 1.7;
+  overflow-x: auto;
 }
 </style>

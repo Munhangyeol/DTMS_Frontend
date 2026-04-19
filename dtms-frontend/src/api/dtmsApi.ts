@@ -105,8 +105,9 @@ export async function logout(): Promise<void> {
 
 const OAUTH_BASE = 'http://localhost:8080/api/auth/oauth2';
 
-export function redirectToKakaoLogin() {
-  window.location.href = `${OAUTH_BASE}/kakao`;
+export function redirectToKakaoLogin(stayLoggedIn = false) {
+  const url = stayLoggedIn ? `${OAUTH_BASE}/kakao` : `${OAUTH_BASE}/kakao?forceLogin=true`;
+  window.location.href = url;
 }
 
 export function redirectToGoogleLogin() {
@@ -402,4 +403,29 @@ export async function updateDoc(
 
 export async function deleteDoc(workspaceId: number, docId: number): Promise<void> {
   await api.delete(`/workspaces/${workspaceId}/docs/${docId}`);
+}
+
+// ── API Keys ──────────────────────────────────────────────────────────────────
+export interface ApiKey {
+  id: number;
+  name: string;
+  keyValue: string;
+  createdAt: string;
+}
+
+export interface CreateApiKeyPayload {
+  name: string;
+}
+
+export async function fetchApiKeys(workspaceId: number): Promise<ApiKey[]> {
+  const res = await api.get(`/workspaces/${workspaceId}/api-keys`);
+  return (res.data ?? []) as ApiKey[];
+}
+
+export async function createApiKey(
+  workspaceId: number,
+  payload: CreateApiKeyPayload,
+): Promise<ApiKey> {
+  const res = await api.post(`/workspaces/${workspaceId}/api-keys`, payload);
+  return res.data as ApiKey;
 }

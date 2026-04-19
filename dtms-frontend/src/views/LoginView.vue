@@ -112,7 +112,7 @@ const remember = ref(true);
 const errorMsg = ref('');
 const loading = ref(false);
 
-const onKakaoLogin = () => redirectToKakaoLogin();
+const onKakaoLogin = () => redirectToKakaoLogin(remember.value);
 const onGoogleLogin = () => redirectToGoogleLogin();
 
 const onSubmit = async () => {

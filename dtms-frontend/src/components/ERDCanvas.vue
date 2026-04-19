@@ -5,6 +5,9 @@
       <button class="rel-btn" @click="openRelationModal">
         관계 생성
       </button>
+      <button class="rel-btn" @click="autoLayout">
+        자동 배치
+      </button>
 
       <!-- 🔍 줌 컨트롤 -->
       <div class="zoom-group">
@@ -85,6 +88,7 @@
               class="table-title-input"
               @change="emitChange"
             />
+            <button class="del-table-btn" title="테이블 삭제" @mousedown.stop @click.stop="removeTable(table)">✕</button>
           </div>
 
           <div class="columns">
@@ -258,8 +262,6 @@ const localErd = reactive<ErdModel>({
   relations: [],
 });
 
-const initialized = ref(false); // 👈 추가
-
 watch(
   () => props.erd,
   (val) => {
@@ -269,17 +271,8 @@ watch(
       return;
     }
 
-    // 테이블은 항상 props 기준으로 동기화
     localErd.tables = JSON.parse(JSON.stringify(val.tables || []));
-
-    if (!initialized.value) {
-      // ✅ 첫 진입일 때는 관계를 무조건 비워서 "선 없는 상태"로 시작
-      localErd.relations = [];
-      initialized.value = true;
-    } else {
-      // ✅ 그 다음부터는 부모가 들고 있는 relations 그대로 사용
-      localErd.relations = JSON.parse(JSON.stringify(val.relations || []));
-    }
+    localErd.relations = JSON.parse(JSON.stringify(val.relations || []));
   },
   { deep: true, immediate: true }
 );
@@ -518,6 +511,55 @@ function removeColumn(table: any, col: any) {
   if (idx !== -1) table.columns.splice(idx, 1);
   emitChange();
 }
+
+function removeTable(table: any) {
+  const tables = localErd.tables as any[];
+  const idx = tables.findIndex((t: any) => t.id === table.id);
+  if (idx === -1) return;
+  tables.splice(idx, 1);
+  // 이 테이블과 연결된 관계선도 제거
+  const relations = localErd.relations as any[];
+  for (let i = relations.length - 1; i >= 0; i--) {
+    if (relations[i].fromTableId === table.id || relations[i].toTableId === table.id) {
+      relations.splice(i, 1);
+    }
+  }
+  if (selectedTableId.value === table.id) selectedTableId.value = null;
+  emitChange();
+}
+
+// ===== 자동 배치 =====
+const autoLayout = () => {
+  const tables = localErd.tables as any[];
+  if (tables.length === 0) return;
+
+  const COLS = Math.max(1, Math.ceil(Math.sqrt(tables.length)));
+  const H_GAP = 60;
+  const V_GAP = 60;
+  const START_X = 80;
+  const START_Y = 80;
+
+  // 각 행의 최대 높이를 추적해 테이블 크기에 맞게 배치
+  const rowMaxHeights: number[] = [];
+  tables.forEach((table, i) => {
+    const row = Math.floor(i / COLS);
+    const tableH = HEADER_HEIGHT + ROW_HEIGHT * (table.columns?.length || 0) + 44;
+    rowMaxHeights[row] = Math.max(rowMaxHeights[row] ?? 0, tableH);
+  });
+
+  let rowY = START_Y;
+  tables.forEach((table, i) => {
+    const col = i % COLS;
+    const row = Math.floor(i / COLS);
+    if (col === 0 && i > 0) {
+      rowY += (rowMaxHeights[row - 1] ?? 0) + V_GAP;
+    }
+    table.x = START_X + col * (TABLE_WIDTH + H_GAP);
+    table.y = rowY;
+  });
+
+  emitChange();
+};
 
 // ===== 관계 생성 모달 상태 =====
 const showRelationModal = ref(false);
@@ -943,16 +985,35 @@ const relationLines = computed(() => {
   color: white;
   padding: 6px 8px;
   border-radius: 8px 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .table-title-input {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   color: white;
   font-weight: 600;
   font-size: 12px;
   outline: none;
+}
+
+.del-table-btn {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.del-table-btn:hover {
+  color: #ffffff;
 }
 
 /* ── 컬럼 영역 ──────────────────────────────────────────── */

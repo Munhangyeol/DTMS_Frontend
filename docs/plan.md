@@ -107,6 +107,25 @@ User
 
 ---
 
+### Phase 7 — API Key 관리 UI
+
+**목표**: moeum-spring-boot-starter 연동을 위한 API Key 발급·관리 UI 구현
+
+| 항목 | 내용 |
+|------|------|
+| API Key 목록 조회 | `GET /api/workspaces/:id/api-keys` 연동 |
+| API Key 발급 | `POST /api/workspaces/:id/api-keys` → 발급 직후 전체 키값 1회 표시 |
+| Settings 탭 추가 | "API Keys" 사이드바 항목 + 전용 섹션 구현 |
+| 키값 마스킹 | 목록에서는 앞 10자 + `...` + 끝 4자 표시 |
+| 복사 버튼 | 클립보드 복사 + 2초 "복사됨" 피드백 |
+| 사용 예시 | `application.yml` 설정 코드 블록 표시 |
+
+**관련 파일**: `src/api/dtmsApi.ts`, `src/views/SettingsView.vue`
+
+**완료 시점**: 2026-03-21
+
+---
+
 ### Phase 6 — Docs / Settings 완성
 
 **목표**: 문서 관리 및 설정 화면 실제 연동

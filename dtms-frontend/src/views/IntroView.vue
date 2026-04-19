@@ -11,7 +11,7 @@
           <!-- 좌측 텍스트 -->
           <div class="hero-content">
             <h1 class="hero-headline">
-              <span class="hero-line1">ERD와 실제 DB를</span>
+              <span class="hero-line1">ERD와 DB를</span>
               <span class="hero-line2">하나로 <span v-for="(char, i) in moeumChars" :key="i" class="moeum-char">{{ char }}</span></span>
             </h1>
             <div class="hero-cta-group" data-animate="fade-up" data-delay="500">
